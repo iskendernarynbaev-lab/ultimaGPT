@@ -1,0 +1,73 @@
+.DEFAULT_GOAL := help
+.PHONY: help setup dev create-admin db-up db-down migrate rollback migration migration-status \
+	format lint typecheck test check
+
+HOST ?= 127.0.0.1
+# Сервисы, у которых есть база и миграции.
+SERVICES := api auth
+SERVICE ?= api
+PORT_api := 8000
+PORT_auth := 8001
+PORT_harness := 8002
+PORT ?= $(PORT_$(SERVICE))
+STEPS ?= 1
+
+# Путь к сокету внутри Docker-хоста: без него тесты не стартуют в Colima.
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE ?= /var/run/docker.sock
+
+ALEMBIC := uv run --package ultima-$(SERVICE) alembic -c services/$(SERVICE)/alembic.ini
+AUTH_CLI := PYTHONPATH=services/auth/src uv run --package ultima-auth python -m ultima_auth.cli
+
+help: ## Показать список команд
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
+
+setup: ## Установить зависимости, создать .env и ключ подписи
+	uv sync --all-packages
+	@test -f .env || cp .env.example .env
+	@$(AUTH_CLI) generate-key
+
+dev: ## Запустить сервис с автоперезагрузкой (SERVICE=api|auth|harness, PORT=...)
+	uv run --package ultima-$(SERVICE) uvicorn --factory ultima_$(SERVICE).main:create_app --app-dir services/$(SERVICE)/src --reload --reload-dir services/$(SERVICE)/src --host $(HOST) --port $(PORT)
+
+create-admin: ## Создать администратора (EMAIL=...), пароль спросит сам
+	@test -n "$(EMAIL)" || { echo 'Expected EMAIL, e.g.: make create-admin EMAIL=me@example.com'; exit 1; }
+	@$(AUTH_CLI) create-admin --email "$(EMAIL)"
+
+db-up: ## Запустить Postgres и дождаться готовности
+	docker compose up -d --wait postgres
+
+db-down: ## Остановить Postgres (данные сохранятся)
+	docker compose down
+
+migrate: ## Накатить все миграции всех сервисов
+	@for service in $(SERVICES); do \
+		echo "== $$service"; \
+		uv run --package ultima-$$service alembic -c services/$$service/alembic.ini upgrade head || exit 1; \
+	done
+
+rollback: ## Откатить последнюю миграцию (SERVICE=api, STEPS=1)
+	$(ALEMBIC) downgrade -$(STEPS)
+
+migration: ## Создать миграцию по изменениям моделей (SERVICE=api, NAME="add messages")
+	@test -n "$(NAME)" || { echo 'Expected NAME, e.g.: make migration NAME="add messages"'; exit 1; }
+	$(ALEMBIC) revision --autogenerate -m "$(NAME)"
+
+migration-status: ## Показать версию и список миграций (SERVICE=api)
+	$(ALEMBIC) current
+	$(ALEMBIC) history
+
+format: ## Отформатировать код и исправить автоисправимое
+	uv run --all-packages ruff check --fix .
+	uv run --all-packages ruff format .
+
+lint: ## Проверить стиль, ничего не меняя
+	uv run --all-packages ruff check .
+	uv run --all-packages ruff format --check .
+
+typecheck: ## Проверить типы (pyright strict)
+	uv run --all-packages pyright
+
+test: ## Запустить тесты
+	uv run --all-packages pytest
+
+check: lint typecheck test ## Все проверки разом

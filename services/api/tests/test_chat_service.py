@@ -1,0 +1,234 @@
+"""То, что не видно через TestClient: он не умеет отключаться посреди ответа."""
+
+import asyncio
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
+from datetime import timedelta
+from uuid import UUID, uuid4
+
+import pytest
+from fake_harness import FakeHarness, finished, text
+from fastapi.testclient import TestClient
+from sqlalchemy import func, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from ultima_api.config import load_database_settings
+from ultima_api.db.session import create_engine, create_session_factory
+from ultima_api.exceptions import ReplyInProgressError
+from ultima_api.harness.client import HarnessClient, HistoryMessage
+from ultima_api.harness.events import HarnessEvent, RunFailed, TextDelta
+from ultima_api.main import create_app
+from ultima_api.models import Conversation, Message, MessageStatus
+from ultima_api.services.chat import ChatService
+
+pytestmark = pytest.mark.usefixtures("migrated_database")
+
+USER = uuid4()
+MINUTE = timedelta(minutes=1)
+
+
+class HangingHarness(HarnessClient):
+    """Присылает начало ответа и замолкает."""
+
+    def __init__(self) -> None:
+        self.closed = False
+
+    async def run(
+        self, history: Sequence[HistoryMessage], access_token: str
+    ) -> AsyncGenerator[HarnessEvent]:
+        try:
+            yield TextDelta(text="Нача")
+            await asyncio.sleep(60)
+        finally:
+            self.closed = True
+
+
+@asynccontextmanager
+async def _conversation() -> AsyncGenerator[
+    tuple[async_sessionmaker[AsyncSession], UUID]
+]:
+    engine = create_engine(load_database_settings().url)
+    sessions = create_session_factory(engine)
+    async with sessions() as session:
+        conversation = Conversation(user_id=USER, title="Тест")
+        session.add(conversation)
+        await session.commit()
+    try:
+        yield sessions, conversation.id
+    finally:
+        await engine.dispose()
+
+
+def _run(
+    scenario: Callable[[async_sessionmaker[AsyncSession], UUID], Awaitable[None]],
+) -> None:
+    async def main() -> None:
+        async with _conversation() as (sessions, conversation_id):
+            await scenario(sessions, conversation_id)
+
+    asyncio.run(main())
+
+
+async def _last(service: ChatService, conversation_id: UUID) -> Message:
+    messages = await service.list_messages(USER, conversation_id, limit=1, before=None)
+    return messages[0]
+
+
+def test_disconnected_client_stops_run_and_keeps_partial_answer() -> None:
+    async def scenario(
+        sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
+    ) -> None:
+        harness = HangingHarness()
+        service = ChatService(sessions, harness, MINUTE)
+
+        async with service.reply(USER, conversation_id, "Привет", "token") as events:
+            await anext(events)
+            await anext(events)
+
+        answer = await _last(service, conversation_id)
+        assert harness.closed
+        assert (answer.status, answer.content) == (MessageStatus.CANCELLED, "Нача")
+
+    _run(scenario)
+
+
+def test_cancelled_request_still_saves_answer() -> None:
+    async def scenario(
+        sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
+    ) -> None:
+        service = ChatService(sessions, HangingHarness(), MINUTE)
+        waiting = asyncio.Event()
+
+        async def request() -> None:
+            async with service.reply(USER, conversation_id, "Привет", "") as events:
+                async for event in events:
+                    if isinstance(event, TextDelta):
+                        waiting.set()
+
+        task = asyncio.create_task(request())
+        await waiting.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        answer = await _last(service, conversation_id)
+        assert (answer.status, answer.content) == (MessageStatus.CANCELLED, "Нача")
+
+    _run(scenario)
+
+
+def test_reply_abandoned_before_first_event_is_finished() -> None:
+    async def scenario(
+        sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
+    ) -> None:
+        service = ChatService(sessions, HangingHarness(), MINUTE)
+
+        async with service.reply(USER, conversation_id, "Привет", "token"):
+            pass
+
+        answer = await _last(service, conversation_id)
+        assert answer.status is MessageStatus.CANCELLED
+
+    _run(scenario)
+
+
+def test_hanging_run_fails_after_timeout() -> None:
+    async def scenario(
+        sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
+    ) -> None:
+        harness = HangingHarness()
+        service = ChatService(sessions, harness, timedelta(milliseconds=50))
+
+        async with service.reply(USER, conversation_id, "Привет", "token") as stream:
+            events = [event async for event in stream]
+
+        assert isinstance(events[-1], RunFailed)
+        assert harness.closed
+        answer = await _last(service, conversation_id)
+        assert (answer.status, answer.content) == (MessageStatus.FAILED, "Нача")
+
+    _run(scenario)
+
+
+def test_second_question_waits_for_first_answer() -> None:
+    async def scenario(
+        sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
+    ) -> None:
+        service = ChatService(sessions, HangingHarness(), MINUTE)
+
+        async def ask() -> bool:
+            try:
+                async with service.reply(USER, conversation_id, "Привет", ""):
+                    await asyncio.sleep(0.5)
+            except ReplyInProgressError:
+                return False
+            return True
+
+        # Одновременно, чтобы проверить гонку, а не только готовое состояние.
+        accepted = await asyncio.gather(*(ask() for _ in range(4)))
+
+        assert sorted(accepted) == [False, False, False, True]
+        messages = await service.list_messages(
+            USER, conversation_id, limit=10, before=None
+        )
+        assert len(messages) == 2
+
+    _run(scenario)
+
+
+def test_reply_left_by_crashed_service_does_not_block_conversation() -> None:
+    async def scenario(
+        sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
+    ) -> None:
+        async with sessions() as session:
+            session.add(
+                Message(
+                    conversation_id=conversation_id,
+                    role="assistant",
+                    status=MessageStatus.RUNNING,
+                    content="",
+                )
+            )
+            await session.flush()
+            await session.execute(
+                update(Message).values(created_at=func.now() - timedelta(minutes=3))
+            )
+            await session.commit()
+        harness = FakeHarness()
+        harness.will_stream(text("Да"), finished())
+        service = ChatService(sessions, harness.client(), MINUTE)
+
+        async with service.reply(USER, conversation_id, "Привет", "token") as events:
+            async for _ in events:
+                pass
+
+        messages = await service.list_messages(
+            USER, conversation_id, limit=10, before=None
+        )
+        assert [message.status for message in messages] == [
+            MessageStatus.FAILED,
+            MessageStatus.COMPLETED,
+            MessageStatus.COMPLETED,
+        ]
+
+    _run(scenario)
+
+
+def test_busy_conversation_returns_409(
+    authorize: Callable[[UUID], dict[str, str]],
+) -> None:
+    async def scenario(
+        sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
+    ) -> None:
+        def ask_over_http() -> int:
+            with TestClient(create_app(), headers=authorize(USER)) as client:
+                return client.post(
+                    f"/conversations/{conversation_id}/messages",
+                    json={"content": "Привет"},
+                ).status_code
+
+        service = ChatService(sessions, HangingHarness(), MINUTE)
+        async with service.reply(USER, conversation_id, "Привет", "token"):
+            assert await asyncio.to_thread(ask_over_http) == 409
+
+    _run(scenario)

@@ -1,0 +1,143 @@
+import asyncio
+from typing import Any
+
+import pytest
+from pydantic import BaseModel
+from scripted_model import ScriptedModel, call, tool_turn, turn
+
+from ultima_harness.agent.events import (
+    AgentEvent,
+    RunFailed,
+    RunFinished,
+    TextDelta,
+    ToolFinished,
+    ToolStarted,
+)
+from ultima_harness.agent.runner import AgentRunner
+from ultima_harness.exceptions import ToolError
+from ultima_harness.llm.base import (
+    StopReason,
+    ToolCall,
+    ToolResult,
+    ToolResultsMessage,
+    Usage,
+    UserMessage,
+)
+from ultima_harness.llm.errors import ModelRateLimitError
+from ultima_harness.tools.base import Tool, ToolRegistry
+
+
+class EchoInput(BaseModel):
+    value: str
+
+
+async def _echo(tool_input: EchoInput) -> str:
+    if tool_input.value == "expected":
+        raise ToolError("expected problem")
+    if tool_input.value == "crash":
+        raise RuntimeError("secret detail")
+    return tool_input.value
+
+
+ECHO = Tool(name="echo", description="Echo", input_model=EchoInput, handler=_echo)
+
+
+def _run(model: ScriptedModel, max_turns: int = 5) -> list[AgentEvent]:
+    async def collect() -> list[AgentEvent]:
+        runner = AgentRunner(model, ToolRegistry([ECHO]), max_turns)
+        return [event async for event in runner.run([UserMessage("Привет")])]
+
+    return asyncio.run(collect())
+
+
+def test_text_answer_is_streamed_and_finished() -> None:
+    events = _run(ScriptedModel(turn("Здравствуй")))
+
+    assert events == [
+        TextDelta(text="Здравствуй"),
+        RunFinished(
+            stop_reason="end_turn", usage=Usage(input_tokens=10, output_tokens=5)
+        ),
+    ]
+
+
+def test_tool_results_are_returned_to_model_together() -> None:
+    first = tool_turn(
+        call("call_1", "echo", value="a"), call("call_2", "echo", value="b")
+    )
+    model = ScriptedModel(first, turn("Готово"))
+
+    events = _run(model)
+
+    assert [type(event) for event in events] == [
+        ToolStarted,
+        ToolStarted,
+        ToolFinished,
+        ToolFinished,
+        TextDelta,
+        RunFinished,
+    ]
+    assert model.requests[1] == [
+        UserMessage("Привет"),
+        first.message,
+        ToolResultsMessage((ToolResult("call_1", "a"), ToolResult("call_2", "b"))),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "tool_input", "message"),
+    [
+        ("echo", {"value": "expected"}, "expected problem"),
+        ("echo", {"value": "crash"}, "internal error"),
+        ("echo", {}, "Invalid input"),
+        ("echo", '{"value": ', "Invalid input"),
+        ("missing", {}, "Unknown tool"),
+    ],
+)
+def test_tool_failure_is_reported_to_model(
+    name: str, tool_input: Any, message: str
+) -> None:
+    model = ScriptedModel(
+        tool_turn(ToolCall("call_1", name, tool_input)), turn("Не вышло")
+    )
+
+    events = _run(model)
+
+    results = model.requests[1][-1]
+    assert isinstance(results, ToolResultsMessage)
+    assert results.results[0].is_error
+    assert message in results.results[0].output
+    assert "secret detail" not in results.results[0].output
+    assert isinstance(events[-1], RunFinished)
+
+
+def test_run_stops_after_max_turns() -> None:
+    again = tool_turn(call("call_1", "echo", value="again"))
+    model = ScriptedModel(again, again, again)
+
+    finished = _run(model, max_turns=3)[-1]
+
+    assert finished == RunFinished(
+        stop_reason="max_turns", usage=Usage(input_tokens=30, output_tokens=15)
+    )
+
+
+@pytest.mark.parametrize("stop_reason", [StopReason.MAX_TOKENS, StopReason.REFUSAL])
+def test_tools_of_interrupted_turn_are_not_run(stop_reason: StopReason) -> None:
+    partial = call("call_1", "echo", value="partial")
+
+    events = _run(ScriptedModel(turn("", partial, stop_reason=stop_reason)))
+
+    assert [type(event) for event in events] == [RunFinished]
+
+
+def test_model_error_becomes_event() -> None:
+    events = _run(ScriptedModel(ModelRateLimitError()))
+
+    assert events == [RunFailed(message=str(ModelRateLimitError()))]
+
+
+def test_unexpected_error_becomes_event_without_details() -> None:
+    events = _run(ScriptedModel(RuntimeError("secret detail")))
+
+    assert events == [RunFailed(message="Internal error, see harness logs")]

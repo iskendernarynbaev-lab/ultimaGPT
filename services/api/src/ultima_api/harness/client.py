@@ -1,0 +1,63 @@
+from collections.abc import AsyncGenerator, Sequence
+from typing import Literal, TypedDict
+
+import httpx2
+from pydantic import ValidationError
+
+from ultima_api.harness.events import (
+    HarnessEvent,
+    RunFailed,
+    RunFinished,
+    harness_event_adapter,
+)
+
+# Пока модель думает, harness шлёт пинги каждые 15 секунд. Минута тишины – он завис.
+TIMEOUT = httpx2.Timeout(5, read=60)
+
+
+class HistoryMessage(TypedDict):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class HarnessError(Exception):
+    """Harness недоступен или нарушил контракт. Причина для логов, не для клиента."""
+
+
+def create_harness_http_client(base_url: str) -> httpx2.AsyncClient:
+    # trust_env=False: токен пользователя не должен уйти через прокси из окружения.
+    return httpx2.AsyncClient(base_url=base_url, timeout=TIMEOUT, trust_env=False)
+
+
+class HarnessClient:
+    def __init__(self, http: httpx2.AsyncClient) -> None:
+        self._http = http
+
+    async def run(
+        self, history: Sequence[HistoryMessage], access_token: str
+    ) -> AsyncGenerator[HarnessEvent]:
+        """Запустить агента. Последнее событие всегда RunFinished или RunFailed."""
+        try:
+            async with self._http.sse(
+                "/runs",
+                method="POST",
+                json={"messages": history},
+                headers={"Authorization": f"Bearer {access_token}"},
+            ) as source:
+                if not source.response.is_success:
+                    raise HarnessError(
+                        f"Expected status 200, got {source.response.status_code}"
+                    )
+                async for item in source:
+                    event = harness_event_adapter.validate_json(item.data)
+                    yield event
+                    if isinstance(event, RunFinished | RunFailed):
+                        return
+        except httpx2.HTTPError as error:
+            raise HarnessError(f"Request failed: {error!r}") from error
+        except ValidationError as error:
+            # Без from: в тексте ValidationError есть содержимое переписки.
+            raise HarnessError(
+                f"Unexpected event: {error.errors(include_input=False)}"
+            ) from None
+        raise HarnessError("Stream ended without run_finished or run_failed")

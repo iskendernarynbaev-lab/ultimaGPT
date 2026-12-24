@@ -1,0 +1,69 @@
+[project]
+name = "ultimagpt"
+version = "0.1.0"
+description = "Workspace root: shared tooling for all ultimaGPT services"
+requires-python = ">=3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["services/*"]
+
+[tool.ruff]
+line-length = 88
+src = ["services/*/src"]
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # pyflakes
+    "I",     # import sorting
+    "N",     # naming
+    "UP",    # modern Python syntax
+    "B",     # likely bugs
+    "SIM",   # simplifications
+    "C90",   # cyclomatic complexity
+    "PL",    # pylint
+    "PTH",   # pathlib over os.path
+    "ASYNC", # blocking calls in async code
+    "S",     # security (bandit)
+    "T20",   # no print()
+    "RUF",   # ruff-specific
+]
+ignore = [
+    "E501",   # line length is handled by the formatter
+    "RUF001", # Cyrillic in strings
+    "RUF002", # Cyrillic in docstrings
+    "RUF003", # Cyrillic in comments
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "PLR2004"]
+
+[tool.pyright]
+include = ["services"]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["services"]
+# Не зависеть от .pth в .venv: macOS может сделать его скрытым.
+pythonpath = ["services/api/src", "services/auth/src", "services/harness/src", "services/api/tests", "services/auth/tests", "services/harness/tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "testcontainers[postgres]>=4.15.0",
+]

@@ -1,0 +1,83 @@
+import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, FastAPI, Request, status
+from fastapi.responses import JSONResponse
+
+from ultima_api.config import AuthSettings, ChatSettings, load_database_settings
+from ultima_api.db.session import create_engine, create_session_factory
+from ultima_api.dependencies import get_current_user_id
+from ultima_api.exceptions import ConflictError, InvalidTokenError, NotFoundError
+from ultima_api.harness.client import HarnessClient, create_harness_http_client
+from ultima_api.routers import conversations, health, messages
+from ultima_api.schemas.error import ErrorResponse
+from ultima_api.security.tokens import AccessTokenVerifier, load_public_key
+from ultima_api.services.chat import ChatService
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    public_key = load_public_key(AuthSettings().jwt_public_key_file)
+    app.state.token_verifier = AccessTokenVerifier(public_key)
+    engine = create_engine(load_database_settings().url)
+    session_factory = create_session_factory(engine)
+    app.state.session_factory = session_factory
+    settings = ChatSettings()
+    try:
+        async with create_harness_http_client(settings.harness_url) as http:
+            app.state.chat_service = ChatService(
+                session_factory,
+                HarnessClient(http),
+                run_timeout=timedelta(seconds=settings.run_timeout_seconds),
+            )
+            yield
+    finally:
+        await engine.dispose()
+
+
+async def handle_not_found(_: Request, error: Exception) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_404_NOT_FOUND,
+        content=ErrorResponse(detail=str(error)).model_dump(),
+    )
+
+
+async def handle_conflict(_: Request, error: Exception) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT,
+        content=ErrorResponse(detail=str(error)).model_dump(),
+    )
+
+
+async def handle_invalid_token(_: Request, error: Exception) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        content=ErrorResponse(detail=str(error)).model_dump(),
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def create_protected_router() -> APIRouter:
+    """Всё, что подключено сюда, требует токен. Новые роутеры добавлять здесь."""
+    router = APIRouter(
+        dependencies=[Depends(get_current_user_id)],
+        responses={status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse}},
+    )
+    router.include_router(conversations.router)
+    router.include_router(messages.router)
+    return router
+
+
+def create_app() -> FastAPI:
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s"
+    )
+    app = FastAPI(title="ultimaGPT API", lifespan=lifespan)
+    app.add_exception_handler(NotFoundError, handle_not_found)
+    app.add_exception_handler(ConflictError, handle_conflict)
+    app.add_exception_handler(InvalidTokenError, handle_invalid_token)
+    app.include_router(health.router)
+    app.include_router(create_protected_router())
+    return app
