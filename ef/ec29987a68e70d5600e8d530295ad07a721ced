@@ -1,0 +1,227 @@
+CLAUDE.md
+  s_2f23e07c7599f1::t_263846b1c036a1 1-135
+Makefile
+  s_2f23e07c7599f1::t_14e7277ec7256a 1-73
+README.md
+  s_2f23e07c7599f1::t_e14ba070b137a1 1-46
+compose.yaml
+  s_2f23e07c7599f1::t_c83506d3e60236 1-21
+pyproject.toml
+  s_2f23e07c7599f1::t_8f3771c2d88c2e 1-69
+services/api/alembic.ini
+  s_2f23e07c7599f1::t_590ed0a59fe631 1-42
+services/api/migrations/env.py
+  s_2f23e07c7599f1::t_4f32776453c4d8 1-50
+services/api/migrations/script.py.mako
+  s_2f23e07c7599f1::t_45e01356b67a02 1-23
+services/api/migrations/versions/20261223_1004_create_conversations.py
+  s_2f23e07c7599f1::t_3becfb645805aa 1-47
+services/api/migrations/versions/20261224_1901_add_conversation_owner.py
+  s_2f23e07c7599f1::t_8451f34718df1b 1-52
+services/api/migrations/versions/20261224_1935_add_messages.py
+  s_2f23e07c7599f1::t_0fb0e78609cf6c 1-95
+services/api/pyproject.toml
+  s_2f23e07c7599f1::t_3694cdefd43b88 1-23
+services/api/src/ultima_api/config.py
+  s_2f23e07c7599f1::t_917c38414fc34a 1-51
+services/api/src/ultima_api/db/base.py
+  s_2f23e07c7599f1::t_3aac98b9fac9d7 1-17
+services/api/src/ultima_api/db/session.py
+  s_2f23e07c7599f1::t_ac6586f7d7674e 1-17
+services/api/src/ultima_api/dependencies.py
+  s_2f23e07c7599f1::t_218e98c204a705 1-63
+services/api/src/ultima_api/exceptions.py
+  s_2f23e07c7599f1::t_393813b936550c 1-24
+services/api/src/ultima_api/harness/client.py
+  s_2f23e07c7599f1::t_12c8c2d437ab37 1-63
+services/api/src/ultima_api/harness/events.py
+  s_2f23e07c7599f1::t_26a6edc3c14496 1-50
+services/api/src/ultima_api/main.py
+  s_2f23e07c7599f1::t_336b48344922a0 1-83
+services/api/src/ultima_api/models/__init__.py
+  s_2f23e07c7599f1::t_1a50d09d28d894 1-6
+services/api/src/ultima_api/models/conversation.py
+  s_2f23e07c7599f1::t_4133bc42e92dc2 1-25
+services/api/src/ultima_api/models/message.py
+  s_2f23e07c7599f1::t_da7eb8d8d0ffc1 1-89
+services/api/src/ultima_api/repositories/conversation.py
+  s_2f23e07c7599f1::t_1ceb1dd76c1f1b 1-52
+services/api/src/ultima_api/repositories/message.py
+  s_2f23e07c7599f1::t_1d0d9af36cd20e 1-67
+services/api/src/ultima_api/routers/conversations.py
+  s_2f23e07c7599f1::t_521d9aa10a2be0 1-55
+services/api/src/ultima_api/routers/health.py
+  s_2f23e07c7599f1::t_11b6962f1d1205 1-15
+services/api/src/ultima_api/routers/messages.py
+  s_2f23e07c7599f1::t_705d423fb2080e 1-63
+services/api/src/ultima_api/schemas/conversation.py
+  s_2f23e07c7599f1::t_1ad1033fed52cb 1-24
+services/api/src/ultima_api/schemas/error.py
+  s_2f23e07c7599f1::t_a66fa20af8f192 1-5
+services/api/src/ultima_api/schemas/message.py
+  s_2f23e07c7599f1::t_5b9ebbd6b42d1b 1-46
+services/api/src/ultima_api/security/tokens.py
+  s_2f23e07c7599f1::t_db050931cdf162 1-44
+services/api/src/ultima_api/services/chat.py
+  s_2f23e07c7599f1::t_1bc303abc53d9e 1-252
+services/api/src/ultima_api/services/conversation.py
+  s_2f23e07c7599f1::t_ede6bc20b8452f 1-47
+services/api/tests/conftest.py
+  s_2f23e07c7599f1::t_d57de38187e784 1-114
+services/api/tests/fake_harness.py
+  s_2f23e07c7599f1::t_a633cf9e542877 1-83
+services/api/tests/test_authorization.py
+  s_2f23e07c7599f1::t_c10efd66fc0123 1-94
+services/api/tests/test_chat_service.py
+  s_2f23e07c7599f1::t_bf5b6e274f6a2a 1-234
+services/api/tests/test_conversations.py
+  s_2f23e07c7599f1::t_94534934a71f2c 1-93
+services/api/tests/test_health.py
+  s_2f23e07c7599f1::t_e4e470849e490d 1-8
+services/api/tests/test_messages.py
+  s_2f23e07c7599f1::t_e29a1fba1bd68f 1-225
+services/api/tests/test_migrations.py
+  s_2f23e07c7599f1::t_61ff80e9acc1eb 1-37
+services/auth/alembic.ini
+  s_2f23e07c7599f1::t_a766e88a32417d 1-42
+services/auth/migrations/env.py
+  s_2f23e07c7599f1::t_88d4d8789ba3f7 1-50
+services/auth/migrations/script.py.mako
+  s_2f23e07c7599f1::t_f5e19aad107ec3 1-23
+services/auth/migrations/versions/20261224_1850_create_users_and_refresh_tokens.py
+  s_2f23e07c7599f1::t_a374dd45e4c46c 1-121
+services/auth/pyproject.toml
+  s_2f23e07c7599f1::t_32448499890efc 1-23
+services/auth/src/ultima_auth/cli.py
+  s_2f23e07c7599f1::t_d2a1ed980544dc 1-95
+services/auth/src/ultima_auth/config.py
+  s_2f23e07c7599f1::t_98c6acf1302ad9 1-45
+services/auth/src/ultima_auth/db/base.py
+  s_2f23e07c7599f1::t_69fdee0e65525c 1-17
+services/auth/src/ultima_auth/db/session.py
+  s_2f23e07c7599f1::t_5cb6046d5a5bc9 1-17
+services/auth/src/ultima_auth/dependencies.py
+  s_2f23e07c7599f1::t_b49da07958b172 1-91
+services/auth/src/ultima_auth/error_handlers.py
+  s_2f23e07c7599f1::t_643e94b67fb63d 1-53
+services/auth/src/ultima_auth/exceptions.py
+  s_2f23e07c7599f1::t_9d8f5d09e0fc2e 1-44
+services/auth/src/ultima_auth/main.py
+  s_2f23e07c7599f1::t_6fdaf8b8a88afe 1-43
+services/auth/src/ultima_auth/models/__init__.py
+  s_2f23e07c7599f1::t_e918be158c061a 1-6
+services/auth/src/ultima_auth/models/refresh_token.py
+  s_2f23e07c7599f1::t_737b586b06ccad 1-27
+services/auth/src/ultima_auth/models/user.py
+  s_2f23e07c7599f1::t_7a5d537f17b9a8 1-53
+services/auth/src/ultima_auth/repositories/refresh_token.py
+  s_2f23e07c7599f1::t_6edbca78a827e7 1-50
+services/auth/src/ultima_auth/repositories/user.py
+  s_2f23e07c7599f1::t_ad3b93a7b15dc9 1-60
+services/auth/src/ultima_auth/routers/auth.py
+  s_2f23e07c7599f1::t_8cd78ecfdf4891 1-55
+services/auth/src/ultima_auth/routers/health.py
+  s_2f23e07c7599f1::t_8fbca6559eeca9 1-15
+services/auth/src/ultima_auth/routers/users.py
+  s_2f23e07c7599f1::t_e26f6dc5a4ed0c 1-108
+services/auth/src/ultima_auth/schemas/auth.py
+  s_2f23e07c7599f1::t_9a1824532262b0 1-21
+services/auth/src/ultima_auth/schemas/error.py
+  s_2f23e07c7599f1::t_2162e41491d558 1-5
+services/auth/src/ultima_auth/schemas/user.py
+  s_2f23e07c7599f1::t_bdd991f3b2fb53 1-57
+services/auth/src/ultima_auth/security/keys.py
+  s_2f23e07c7599f1::t_840c5c9365c39d 1-39
+services/auth/src/ultima_auth/security/passwords.py
+  s_2f23e07c7599f1::t_8a46f22fa8ab96 1-32
+services/auth/src/ultima_auth/security/tokens.py
+  s_2f23e07c7599f1::t_06973dc813d2d8 1-59
+services/auth/src/ultima_auth/services/auth.py
+  s_2f23e07c7599f1::t_3c12795ff5aea2 1-119
+services/auth/src/ultima_auth/services/user.py
+  s_2f23e07c7599f1::t_d76d47e9f49fe9 1-109
+services/auth/tests/conftest.py
+  s_2f23e07c7599f1::t_f13a0ad60e7d60 1-70
+services/auth/tests/helpers.py
+  s_2f23e07c7599f1::t_653207352023af 1-32
+services/auth/tests/test_auth.py
+  s_2f23e07c7599f1::t_07ca63099df55a 1-139
+services/auth/tests/test_health.py
+  s_2f23e07c7599f1::t_d92a98c7eda7e1 1-12
+services/auth/tests/test_migrations.py
+  s_2f23e07c7599f1::t_fd678a08240e37 1-37
+services/auth/tests/test_tokens.py
+  s_2f23e07c7599f1::t_28b062b573538b 1-37
+services/auth/tests/test_users.py
+  s_2f23e07c7599f1::t_6defc6c0756e0c 1-188
+services/harness/pyproject.toml
+  s_2f23e07c7599f1::t_a169438874883b 1-20
+services/harness/src/ultima_harness/agent/events.py
+  s_2f23e07c7599f1::t_e2088ed9ec8492 1-42
+services/harness/src/ultima_harness/agent/runner.py
+  s_2f23e07c7599f1::t_c7f098eda93a63 1-109
+services/harness/src/ultima_harness/config.py
+  s_2f23e07c7599f1::t_edd61d4f2f301e 1-61
+services/harness/src/ultima_harness/dependencies.py
+  s_2f23e07c7599f1::t_a22452f9f3558c 1-29
+services/harness/src/ultima_harness/exceptions.py
+  s_2f23e07c7599f1::t_d7cc83e1dca4ca 1-7
+services/harness/src/ultima_harness/llm/anthropic.py
+  s_2f23e07c7599f1::t_6c2a2cca9c8604 1-146
+services/harness/src/ultima_harness/llm/base.py
+  s_2f23e07c7599f1::t_610f03f36264a1 1-112
+services/harness/src/ultima_harness/llm/errors.py
+  s_2f23e07c7599f1::t_6c72ecca1276cb 1-22
+services/harness/src/ultima_harness/llm/factory.py
+  s_2f23e07c7599f1::t_372338c4400eb8 1-36
+services/harness/src/ultima_harness/llm/openai_compatible.py
+  s_2f23e07c7599f1::t_5401861a75f811 1-210
+services/harness/src/ultima_harness/main.py
+  s_2f23e07c7599f1::t_95b17fd6dcad09 1-64
+services/harness/src/ultima_harness/routers/health.py
+  s_2f23e07c7599f1::t_a75f5c8494630e 1-15
+services/harness/src/ultima_harness/routers/runs.py
+  s_2f23e07c7599f1::t_c4088dcbe3838c 1-28
+services/harness/src/ultima_harness/schemas/error.py
+  s_2f23e07c7599f1::t_c0609604ba8df6 1-5
+services/harness/src/ultima_harness/schemas/run.py
+  s_2f23e07c7599f1::t_bf4f943140f08f 1-21
+services/harness/src/ultima_harness/security/tokens.py
+  s_2f23e07c7599f1::t_78e810a4bc7d18 1-44
+services/harness/src/ultima_harness/tools/base.py
+  s_2f23e07c7599f1::t_e42aca703e3eef 1-70
+services/harness/src/ultima_harness/tools/current_time.py
+  s_2f23e07c7599f1::t_2169fb575a96d7 1-32
+services/harness/tests/provider_fakes.py
+  s_2f23e07c7599f1::t_1726813f950e8a 1-205
+services/harness/tests/scripted_model.py
+  s_2f23e07c7599f1::t_f788e0000d57b8 1-57
+services/harness/tests/test_adapters.py
+  s_2f23e07c7599f1::t_b398a51ae318af 1-237
+services/harness/tests/test_api.py
+  s_2f23e07c7599f1::t_0ec800847dceaf 1-115
+services/harness/tests/test_config.py
+  s_2f23e07c7599f1::t_eb68e01210975b 1-25
+services/harness/tests/test_current_time.py
+  s_2f23e07c7599f1::t_643b3737603ddc 1-28
+services/harness/tests/test_runner.py
+  s_2f23e07c7599f1::t_4358a70e03ac9b 1-143
+uv.lock
+  s_2f23e07c7599f1::t_dc49e1b5376d9d 1-1479
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "efec29987a68e70d5600e8d530295ad07a721ced",
+  "prompts": {},
+  "sessions": {
+    "s_2f23e07c7599f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09deaee4-27c7-4309-99ce-047ab999ab53",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "iskendernarynbaev-lab <iskender.narynbaev@gmail.com>"
+    }
+  }
+}
