@@ -1,0 +1,363 @@
+services/web/src/App.test.tsx
+  s_2f23e07c7599f1::t_bba1878e401e1d 2,4,6,16-23,36-37,41-49,51,53-59,61-62,64-87,89-92,94-105,228,231,233,237,373
+  s_2f23e07c7599f1::t_6e568698273ed9 9-15,32,40,63,88,113,137,234-236,245,249,251-372
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 3,5,7,24-31,33-35,38,50,52,60,93,152-227,232
+  s_2f23e07c7599f1::t_14763eab183ebd 1,106-112,114-136,138-151
+  s_2f23e07c7599f1::t_84d2f84b9adb15 8,39,229-230,238-244,246-248,250
+pyproject.toml
+  s_2f23e07c7599f1::t_303249d650c3bc 13-14
+services/web/src/components/Chat.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1-63,65-80,84,86-94,96-109,111-115
+  s_2f23e07c7599f1::t_db1e7044b274ce 64,81-83,85,95,110,116-134
+.dockerignore
+  s_2f23e07c7599f1::t_0ec079a3b450a5 1-7
+services/web/.dockerignore
+  s_2f23e07c7599f1::t_bba1878e401e1d 1-2
+services/web/package.json
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1-40
+services/web/src/api/sse.test.ts
+  s_2f23e07c7599f1::t_bba1878e401e1d 1-25
+services/web/src/api/sse.ts
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1-28
+services/harness/src/ultima_harness/llm/factory.py
+  s_2f23e07c7599f1::t_b914166783a14a 21,23,52-56
+  s_2f23e07c7599f1::t_00c9c539459baa 39
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 4-5,7,9-11,13-17,19-20,22,24-38,40-51,57,61-70
+services/api/tests/test_messages.py
+  s_2f23e07c7599f1::t_f508260fe4aa33 198-202,231,246-249,267-276
+  s_2f23e07c7599f1::t_5ef810e6fcbf64 13,24-27,75-103
+  s_2f23e07c7599f1::t_90e80c8a1b7e03 104-105
+services/api/src/ultima_api/harness/client.py
+  s_2f23e07c7599f1::t_5ef810e6fcbf64 5,23-29,44,51,55-56,70-77
+services/web/src/components/Aurora.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1-10,12-20
+  s_2f23e07c7599f1::t_bba1878e401e1d 11
+services/auth/src/ultima_auth/schemas/error.py
+  s_2f23e07c7599f1::t_3ee714e295c025 6-9
+services/harness/src/ultima_harness/models/__init__.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-5
+services/harness/migrations/env.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-50
+services/harness/pyproject.toml
+  s_2f23e07c7599f1::t_322c8bd1376b6c 7,9-10,15
+Dockerfile
+  s_2f23e07c7599f1::t_0ec079a3b450a5 1-27
+services/web/src/chat/reply.ts
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1-31,37-43
+  s_2f23e07c7599f1::t_bca135f86b895f 32-36
+services/harness/src/ultima_harness/cli.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-25
+services/web/src/components/Workspace.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1-9,11-30,32-46,48-76,78-104,106-123
+  s_2f23e07c7599f1::t_ee861501b52fb3 10,31,47,77,105,124-126
+services/harness/src/ultima_harness/agent/events.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 38-39,41
+services/web/nginx.conf
+  s_2f23e07c7599f1::t_de7055c68543a4 1-6
+  s_2f23e07c7599f1::t_bba1878e401e1d 7-38,46-51
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 39-45
+services/harness/src/ultima_harness/dependencies.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 9-10,12,28-30,36-57
+services/web/src/styles.css
+  s_2f23e07c7599f1::t_bca135f86b895f 1-118,120-126,133-157,160-277,279,281-352,386-429,431-649,651-694,877-1015,1021-1341,1367-1370,1376-1382
+  s_2f23e07c7599f1::t_9861c8d0ce40ce 119,127-132,158-159,650
+  s_2f23e07c7599f1::t_a1ac38765a5714 695-876,1016-1020,1342-1366
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 353-385
+  s_2f23e07c7599f1::t_303249d650c3bc 1371-1375
+  s_2f23e07c7599f1::t_23fd736914da6a 278,280,430
+services/harness/tests/conftest.py
+  s_2f23e07c7599f1::t_175e1a7a5a6890 1-113
+services/api/src/ultima_api/models/message.py
+  s_2f23e07c7599f1::t_3880747208a122 24
+  s_2f23e07c7599f1::t_5ef810e6fcbf64 79-80
+  s_2f23e07c7599f1::t_42b24986f90f90 25
+services/auth/tests/test_google.py
+  s_2f23e07c7599f1::t_0bf5786b9fcdef 59-61
+  s_2f23e07c7599f1::t_3ee714e295c025 1-58,62-228
+services/web/tsconfig.json
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1-18
+services/auth/src/ultima_auth/models/user.py
+  s_2f23e07c7599f1::t_3ee714e295c025 32-34
+services/web/src/api/errors.ts
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 5-6,8,12
+  s_2f23e07c7599f1::t_69eea12efd3a6f 3-4,7,9-11,13-29,32,34-37,39,41,43,45-46,48
+  s_2f23e07c7599f1::t_3338a352b214ed 1-2,30-31,33,38,40,42,44,47
+services/harness/migrations/script.py.mako
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-23
+services/harness/src/ultima_harness/models/provider_key.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-47
+services/auth/src/ultima_auth/routers/auth.py
+  s_2f23e07c7599f1::t_3ee714e295c025 32,41,49
+services/harness/src/ultima_harness/agent/runner.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 38,42-44,52,57,62-64,70
+  s_2f23e07c7599f1::t_175e1a7a5a6890 60
+services/harness/src/ultima_harness/routers/runs.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 3,5,8-21,27-45,47-49,53
+CLAUDE.md
+  s_2f23e07c7599f1::t_abe0b79c03d69f 50-51,153-156
+  s_2f23e07c7599f1::t_ccb3b7b272e12d 64-65,142-143,145
+  s_2f23e07c7599f1::t_a957be5afcd62e 41-42,138-139
+  s_2f23e07c7599f1::t_97fd24f5055f61 13,48,146-152,157
+  s_2f23e07c7599f1::t_dfbf3700699c5e 43,46,49,57,69,122-123,128-130,132-133,144,158
+services/web/src/components/Home.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1,5-14,16-22,24-29,32-37,40-42,44-45,47-49
+  s_2f23e07c7599f1::t_8392c634176006 2-4,15,23,30-31,38-39,43,46
+services/web/src/api/types.ts
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1-46
+  s_2f23e07c7599f1::t_ea18c456a9ae1d 47-66
+compose.yaml
+  s_2f23e07c7599f1::t_0ec079a3b450a5 3-11,13-39,42-61,63-69,75,77,93-97
+  s_2f23e07c7599f1::t_303249d650c3bc 70-74
+  s_2f23e07c7599f1::t_a957be5afcd62e 40-41
+  s_2f23e07c7599f1::t_edb8ac4c7faf5d 62,98-100
+services/harness/src/ultima_harness/models.toml
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-23
+services/harness/tests/test_catalog.py
+  s_2f23e07c7599f1::t_175e1a7a5a6890 1-41
+services/web/src/components/Sidebar.tsx
+  s_2f23e07c7599f1::t_14763eab183ebd 86-87,91-93,104
+  s_2f23e07c7599f1::t_bca135f86b895f 1-14,16-38,40-49,51-56,58-62,65-68,70-85,88-90,94-103,105-106,108-117,119-122,124-132,134-146,149-157
+  s_2f23e07c7599f1::t_0762efe9ba6e9a 15,39,50,57,63-64,69,107,118,123,133,147-148
+services/harness/src/ultima_harness/routers/models.py
+  s_2f23e07c7599f1::t_00c9c539459baa 23-25
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-22,26-32
+services/web/public/favicon.svg
+  s_2f23e07c7599f1::t_bba1878e401e1d 1
+services/web/src/components/Composer.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1-62,64-88,90-101,103-111
+  s_2f23e07c7599f1::t_115f86f7a8397d 63,89,102,112-133
+services/harness/src/ultima_harness/db/session.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-17
+services/api/src/ultima_api/schemas/message.py
+  s_2f23e07c7599f1::t_5ef810e6fcbf64 10,24-25,45
+  s_2f23e07c7599f1::t_3880747208a122 8
+  s_2f23e07c7599f1::t_e2f1d73777edf7 9
+services/auth/migrations/versions/20261225_1500_add_google_subject.py
+  s_2f23e07c7599f1::t_3ee714e295c025 1-49
+services/web/src/chat/store.test.ts
+  s_2f23e07c7599f1::t_6e568698273ed9 64,79,94,105,114,122,128-146
+  s_2f23e07c7599f1::t_bba1878e401e1d 1-63,65-78,80-93,95-104,106-107,109-113,115-121,123-127,147
+  s_2f23e07c7599f1::t_eb2a5a9ac51af7 108
+services/harness/src/ultima_harness/schemas/model.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-16
+services/web/src/api/chat.ts
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1-60
+  s_2f23e07c7599f1::t_341f795ceec1f4 61
+services/web/src/chat/title.ts
+  s_2f23e07c7599f1::t_bca135f86b895f 1-13
+services/harness/src/ultima_harness/schemas/key.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-26
+services/harness/src/ultima_harness/main.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 5,8-15,17-20,22,32-35,37-44,53-54,64
+services/harness/src/ultima_harness/routers/keys.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-11,14-30
+  s_2f23e07c7599f1::t_175e1a7a5a6890 12-13
+services/web/src/chat/store.ts
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1,3-17,19-69,71-86,88-91,93-95,97,104-105,107-109,111-119,121-124,128-152,154-157,159-176,184-205,207-215
+  s_2f23e07c7599f1::t_6e568698273ed9 92,96,106,153,158,206
+  s_2f23e07c7599f1::t_bca135f86b895f 98-103,110,125-127,177-183
+  s_2f23e07c7599f1::t_1fc4adfc32ebc1 2,18,70,87,120
+services/web/index.html
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1-15
+services/auth/src/ultima_auth/error_handlers.py
+  s_2f23e07c7599f1::t_3ee714e295c025 7-10,19,29-32,46-56,72
+services/web/src/components/AuthPage.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1,3,8-12,21,23-36,38-42,80,94-96,98,102,104
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 6-7,13-14,16-19,22,43,46-68,72-74,76-78,81-90,92-93
+  s_2f23e07c7599f1::t_5cef1ec83a53a4 2,4-5,15,20,37,44-45,69-71,75,79,91,97,99-101,103
+services/harness/src/ultima_harness/error_handlers.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-56
+services/api/src/ultima_api/harness/events.py
+  s_2f23e07c7599f1::t_5ef810e6fcbf64 41-42,44
+services/harness/src/ultima_harness/security/encryption.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-59
+services/web/src/App.tsx
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 1-2,5-11,16,21-22,26,36,44,49-66,68-72,75-79,81,87-95,118-120,122-123,125-126,128,130-131,133
+  s_2f23e07c7599f1::t_bca135f86b895f 3,12-15,17-20,23-24,28-35,37-43,46-48,73-74,80,82-86,96-100,102-117,134,136
+  s_2f23e07c7599f1::t_659ef7cc497150 4,25,27,45,67,101,121,124,127,129,132,135
+services/web/src/api/google.ts
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 1-117
+services/web/Dockerfile
+  s_2f23e07c7599f1::t_bba1878e401e1d 1-12
+services/auth/src/ultima_auth/config.py
+  s_2f23e07c7599f1::t_3ee714e295c025 3,5,47-65
+services/harness/src/ultima_harness/schemas/error.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 6-9
+services/web/src/chat/title.test.ts
+  s_2f23e07c7599f1::t_bba1878e401e1d 1-11
+services/harness/src/ultima_harness/llm/errors.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 2-7,11-12,14,18-19,24-30,32-33,39-40
+services/harness/tests/test_api.py
+  s_2f23e07c7599f1::t_175e1a7a5a6890 4,6-7,15,24-27,30,32,35-37,45-52,67,69,72
+services/harness/tests/provider_fakes.py
+  s_2f23e07c7599f1::t_175e1a7a5a6890 15,20-30,43-45,68-71,77,79,81-85
+services/web/src/components/Logo.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1-8
+services/harness/tests/fake_providers.py
+  s_2f23e07c7599f1::t_b914166783a14a 35-36
+  s_2f23e07c7599f1::t_175e1a7a5a6890 1-34,37-52
+services/harness/src/ultima_harness/db/base.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-17
+services/web/src/components/Markdown.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1-51,53-57
+  s_2f23e07c7599f1::t_6330dd44fb76e1 52
+services/auth/src/ultima_auth/main.py
+  s_2f23e07c7599f1::t_3ee714e295c025 5,8,12-13,16-18,24,26,33-34,39,43-54,63
+services/auth/src/ultima_auth/security/tokens.py
+  s_2f23e07c7599f1::t_3ee714e295c025 9-10,16-18,57-86
+  s_2f23e07c7599f1::t_8b5adba4fe5f0b 87-88
+.gitignore
+  s_2f23e07c7599f1::t_303249d650c3bc 1-39
+services/auth/src/ultima_auth/repositories/user.py
+  s_2f23e07c7599f1::t_3ee714e295c025 40-44
+services/auth/tests/test_migrations.py
+  s_2f23e07c7599f1::t_a957be5afcd62e 34-60
+services/harness/migrations/versions/20261225_1800_create_provider_keys.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-52
+services/web/src/components/MessageView.tsx
+  s_2f23e07c7599f1::t_bba1878e401e1d 20-25,38
+  s_2f23e07c7599f1::t_bca135f86b895f 1-19,27-37,39-44,47,52-67,70-72
+  s_2f23e07c7599f1::t_324aaa53e0e0ff 26,45-46,48-51,68-69,73-78
+services/harness/src/ultima_harness/config.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 3,5,7-33,44,49,52,54,57-58,62-63,68
+.env.example
+  s_2f23e07c7599f1::t_a957be5afcd62e 8-11
+  s_2f23e07c7599f1::t_ccb3b7b272e12d 1-7,12-15,19-22
+  s_2f23e07c7599f1::t_fa51f845a5a03b 16-18
+services/harness/src/ultima_harness/schemas/run.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 15-16
+services/api/src/ultima_api/main.py
+  s_2f23e07c7599f1::t_0b2147fbc7bd21 30,35,37
+services/auth/src/ultima_auth/routers/google.py
+  s_2f23e07c7599f1::t_3ee714e295c025 1-63
+services/web/src/components/AuthStage.tsx
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 1-28
+services/harness/tests/test_encryption.py
+  s_2f23e07c7599f1::t_175e1a7a5a6890 1-67
+services/web/src/components/ToolCallView.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1-18,20-23,25-29,31-32,34-36,38-42,44-52
+  s_2f23e07c7599f1::t_d46749f1a9fac0 19,24,30,33,37,43
+services/harness/tests/test_runner.py
+  s_2f23e07c7599f1::t_175e1a7a5a6890 47-48,137-139,145-147
+services/auth/src/ultima_auth/exceptions.py
+  s_2f23e07c7599f1::t_3ee714e295c025 42-64
+services/api/src/ultima_api/routers/messages.py
+  s_2f23e07c7599f1::t_5ef810e6fcbf64 34-38
+services/harness/tests/test_adapters.py
+  s_2f23e07c7599f1::t_175e1a7a5a6890 10,35,230-261,263
+services/harness/src/ultima_harness/llm/catalog.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-65
+services/web/src/testing.ts
+  s_2f23e07c7599f1::t_bba1878e401e1d 1,3-75,98
+  s_2f23e07c7599f1::t_6e568698273ed9 2,76-97
+services/api/migrations/versions/20261225_1810_add_message_model.py
+  s_2f23e07c7599f1::t_3880747208a122 1-26
+services/auth/src/ultima_auth/schemas/auth.py
+  s_2f23e07c7599f1::t_3ee714e295c025 13-27
+services/api/tests/test_chat_service.py
+  s_2f23e07c7599f1::t_5ef810e6fcbf64 4-5,22,37,72-75,77-79,92,111,138,162,178,197,237,263,267
+  s_2f23e07c7599f1::t_f508260fe4aa33 76
+  s_2f23e07c7599f1::t_0b2147fbc7bd21 128-137,139-155
+services/harness/src/ultima_harness/llm/anthropic.py
+  s_2f23e07c7599f1::t_175e1a7a5a6890 148-152
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 25,29,35-36,49-51,53,62,65-66,70-72,76-77,101-108,153
+services/auth/src/ultima_auth/dependencies.py
+  s_2f23e07c7599f1::t_3ee714e295c025 10-15,20,22,34-35,75-94
+services/auth/src/ultima_auth/services/google.py
+  s_2f23e07c7599f1::t_3ee714e295c025 1-65
+services/web/src/main.tsx
+  s_2f23e07c7599f1::t_bca135f86b895f 1-18
+services/web/src/components/GoogleButton.tsx
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 1-17,19-48
+  s_2f23e07c7599f1::t_995d7d56d5aa06 18
+services/web/biome.jsonc
+  s_2f23e07c7599f1::t_bba1878e401e1d 1-10
+services/harness/alembic.ini
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-42
+Makefile
+  s_2f23e07c7599f1::t_303249d650c3bc 2,21,24,29,31,34,39-41,43,46,49,81,86,88,90,94
+  s_2f23e07c7599f1::t_0ec079a3b450a5 19-20,42,44-45,47-48,59
+  s_2f23e07c7599f1::t_3d5188b08203d7 7,18,50
+services/web/src/api/session.ts
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1-35,37-38,44-141,148-153
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 36,39-43,142-147
+  s_2f23e07c7599f1::t_ff6df1a470e13f 154-158
+services/auth/src/ultima_auth/services/auth.py
+  s_2f23e07c7599f1::t_3ee714e295c025 50-53,61,63-64
+services/web/vite.config.ts
+  s_2f23e07c7599f1::t_69eea12efd3a6f 1-26
+services/auth/src/ultima_auth/google.py
+  s_2f23e07c7599f1::t_3ee714e295c025 1-112
+services/harness/tests/test_keys.py
+  s_2f23e07c7599f1::t_00c9c539459baa 149
+  s_2f23e07c7599f1::t_5ef810e6fcbf64 63
+  s_2f23e07c7599f1::t_b914166783a14a 70-78
+  s_2f23e07c7599f1::t_175e1a7a5a6890 1-62,64-69,79-148,150-212
+services/api/src/ultima_api/services/chat.py
+  s_2f23e07c7599f1::t_0b2147fbc7bd21 3-4,113-123,151,153-165,167,169-171
+  s_2f23e07c7599f1::t_5ef810e6fcbf64 54,138-144,152,174,205,210,220,234-237
+services/web/src/components/GoogleLinkPage.tsx
+  s_2f23e07c7599f1::t_7e6e3cf4a0abc9 1,3-15,18-28,30-34,36-50,52-64,66,68,70-71,73
+  s_2f23e07c7599f1::t_dc2f04317f572f 2,16-17,29,35,51,65,67,69,72
+services/harness/src/ultima_harness/services/key.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-90
+services/web/src/api/session.test.ts
+  s_2f23e07c7599f1::t_bba1878e401e1d 1-78,82-97
+  s_2f23e07c7599f1::t_de7055c68543a4 79-81
+services/harness/src/ultima_harness/repositories/provider_key.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 1-33,35-47
+  s_2f23e07c7599f1::t_175e1a7a5a6890 34
+services/harness/src/ultima_harness/exceptions.py
+  s_2f23e07c7599f1::t_5a9c44fe14a5fc 8-50
+services/auth/pyproject.toml
+  s_2f23e07c7599f1::t_3ee714e295c025 11
+.python-version
+  s_2f23e07c7599f1::t_bfb37fca7df1a8 1
+services/web/package-lock.json
+  s_2f23e07c7599f1::t_7d191d1f523075 1-4010
+services/web/src/api/models.ts
+  s_2f23e07c7599f1::t_8071c89c035d64 1-22
+services/web/src/chat/models.ts
+  s_2f23e07c7599f1::t_f0bddbcbf3a6da 1-60
+services/web/src/components/KeyDialog.tsx
+  s_2f23e07c7599f1::t_d0376cc7e2b9fa 1-116
+services/web/src/components/LanguageSwitch.tsx
+  s_2f23e07c7599f1::t_c79ce971b61d1f 1-27
+services/web/src/components/ModelNote.tsx
+  s_2f23e07c7599f1::t_43ac46383b2e4c 1-42
+services/web/src/components/ModelPicker.tsx
+  s_2f23e07c7599f1::t_1171d8b29738bd 1-108
+services/web/src/components/ModelsProvider.tsx
+  s_2f23e07c7599f1::t_a52760e2487fc4 1-60
+services/web/src/i18n/en.ts
+  s_2f23e07c7599f1::t_e48ae664c660bc 1-156
+services/web/src/i18n/language.test.ts
+  s_2f23e07c7599f1::t_ed56e54dd16fbb 1-22
+services/web/src/i18n/language.ts
+  s_2f23e07c7599f1::t_52002616c29082 1-63
+services/web/src/i18n/ru.ts
+  s_2f23e07c7599f1::t_522724e2cbf1be 1-173
+uv.lock
+  s_2f23e07c7599f1::t_e4d2a6ac526fc4 602-614,628-642,1355,1369,1382,1384-1385,1390,1396,1398-1399,1404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1bf43f6fa0e7ac1e3c1bfcdf72e7191323a4ebd9",
+  "prompts": {},
+  "humans": {
+    "h_d55b1378e25042": {
+      "author": "iskendernarynbaev-lab <iskender.narynbaev@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_2f23e07c7599f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09deaee4-27c7-4309-99ce-047ab999ab53",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "iskendernarynbaev-lab <iskender.narynbaev@gmail.com>"
+    }
+  }
+}
