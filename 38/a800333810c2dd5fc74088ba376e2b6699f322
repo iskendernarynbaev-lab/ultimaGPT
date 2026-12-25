@@ -1,0 +1,26 @@
+README.md
+  s_2f23e07c7599f1::t_97fd24f5055f61 141
+  s_2f23e07c7599f1::t_5d17594b49ff03 3-4,6,8-46,49-54,56,58,60-77,80-115,117,119-129,132-135,137-140,142-144,146,148-158,160-174,177-186,188-198,200,202,204-210
+  s_2f23e07c7599f1::t_ccb3b7b272e12d 130-131,145,147,159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "38a800333810c2dd5fc74088ba376e2b6699f322",
+  "prompts": {},
+  "humans": {
+    "h_d55b1378e25042": {
+      "author": "iskendernarynbaev-lab <iskender.narynbaev@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_2f23e07c7599f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09deaee4-27c7-4309-99ce-047ab999ab53",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "iskendernarynbaev-lab <iskender.narynbaev@gmail.com>"
+    }
+  }
+}
