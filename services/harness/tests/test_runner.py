@@ -44,8 +44,8 @@ ECHO = Tool(name="echo", description="Echo", input_model=EchoInput, handler=_ech
 
 def _run(model: ScriptedModel, max_turns: int = 5) -> list[AgentEvent]:
     async def collect() -> list[AgentEvent]:
-        runner = AgentRunner(model, ToolRegistry([ECHO]), max_turns)
-        return [event async for event in runner.run([UserMessage("Привет")])]
+        runner = AgentRunner(ToolRegistry([ECHO]), max_turns)
+        return [event async for event in runner.run(model, [UserMessage("Привет")])]
 
     return asyncio.run(collect())
 
@@ -134,10 +134,14 @@ def test_tools_of_interrupted_turn_are_not_run(stop_reason: StopReason) -> None:
 def test_model_error_becomes_event() -> None:
     events = _run(ScriptedModel(ModelRateLimitError()))
 
-    assert events == [RunFailed(message=str(ModelRateLimitError()))]
+    assert events == [
+        RunFailed(code="model_rate_limit", message=str(ModelRateLimitError()))
+    ]
 
 
 def test_unexpected_error_becomes_event_without_details() -> None:
     events = _run(ScriptedModel(RuntimeError("secret detail")))
 
-    assert events == [RunFailed(message="Internal error, see harness logs")]
+    assert events == [
+        RunFailed(code="internal", message="Internal error, see harness logs")
+    ]

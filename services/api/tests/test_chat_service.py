@@ -1,8 +1,8 @@
 """То, что не видно через TestClient: он не умеет отключаться посреди ответа."""
 
 import asyncio
-from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -19,7 +19,7 @@ from ultima_api.harness.client import HarnessClient, HistoryMessage
 from ultima_api.harness.events import HarnessEvent, RunFailed, TextDelta
 from ultima_api.main import create_app
 from ultima_api.models import Conversation, Message, MessageStatus
-from ultima_api.services.chat import ChatService
+from ultima_api.services.chat import ChatService, ReplyEvent
 
 pytestmark = pytest.mark.usefixtures("migrated_database")
 
@@ -34,7 +34,7 @@ class HangingHarness(HarnessClient):
         self.closed = False
 
     async def run(
-        self, history: Sequence[HistoryMessage], access_token: str
+        self, model: str, history: Sequence[HistoryMessage], access_token: str
     ) -> AsyncGenerator[HarnessEvent]:
         try:
             yield TextDelta(text="Нача")
@@ -69,6 +69,14 @@ def _run(
     asyncio.run(main())
 
 
+def _reply(
+    service: ChatService, conversation_id: UUID
+) -> AbstractAsyncContextManager[AsyncIterator[ReplyEvent]]:
+    return service.reply(
+        USER, conversation_id, "Привет", model="qwen", access_token=str(USER)
+    )
+
+
 async def _last(service: ChatService, conversation_id: UUID) -> Message:
     messages = await service.list_messages(USER, conversation_id, limit=1, before=None)
     return messages[0]
@@ -81,7 +89,7 @@ def test_disconnected_client_stops_run_and_keeps_partial_answer() -> None:
         harness = HangingHarness()
         service = ChatService(sessions, harness, MINUTE)
 
-        async with service.reply(USER, conversation_id, "Привет", "token") as events:
+        async with _reply(service, conversation_id) as events:
             await anext(events)
             await anext(events)
 
@@ -100,7 +108,7 @@ def test_cancelled_request_still_saves_answer() -> None:
         waiting = asyncio.Event()
 
         async def request() -> None:
-            async with service.reply(USER, conversation_id, "Привет", "") as events:
+            async with _reply(service, conversation_id) as events:
                 async for event in events:
                     if isinstance(event, TextDelta):
                         waiting.set()
@@ -117,13 +125,41 @@ def test_cancelled_request_still_saves_answer() -> None:
     _run(scenario)
 
 
+def test_shutdown_waits_until_cancelled_reply_is_saved() -> None:
+    """При остановке uvicorn отменяет запрос, но сам его завершения не ждёт."""
+
+    async def scenario(
+        sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
+    ) -> None:
+        service = ChatService(sessions, HangingHarness(), MINUTE)
+        waiting = asyncio.Event()
+
+        async def request() -> None:
+            async with _reply(service, conversation_id) as events:
+                async for event in events:
+                    if isinstance(event, TextDelta):
+                        waiting.set()
+
+        task = asyncio.create_task(request())
+        await waiting.wait()
+        task.cancel()
+        await service.wait_for_replies()
+
+        answer = await _last(service, conversation_id)
+        assert (answer.status, answer.content) == (MessageStatus.CANCELLED, "Нача")
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    _run(scenario)
+
+
 def test_reply_abandoned_before_first_event_is_finished() -> None:
     async def scenario(
         sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
     ) -> None:
         service = ChatService(sessions, HangingHarness(), MINUTE)
 
-        async with service.reply(USER, conversation_id, "Привет", "token"):
+        async with _reply(service, conversation_id):
             pass
 
         answer = await _last(service, conversation_id)
@@ -139,7 +175,7 @@ def test_hanging_run_fails_after_timeout() -> None:
         harness = HangingHarness()
         service = ChatService(sessions, harness, timedelta(milliseconds=50))
 
-        async with service.reply(USER, conversation_id, "Привет", "token") as stream:
+        async with _reply(service, conversation_id) as stream:
             events = [event async for event in stream]
 
         assert isinstance(events[-1], RunFailed)
@@ -158,7 +194,7 @@ def test_second_question_waits_for_first_answer() -> None:
 
         async def ask() -> bool:
             try:
-                async with service.reply(USER, conversation_id, "Привет", ""):
+                async with _reply(service, conversation_id):
                     await asyncio.sleep(0.5)
             except ReplyInProgressError:
                 return False
@@ -198,7 +234,7 @@ def test_reply_left_by_crashed_service_does_not_block_conversation() -> None:
         harness.will_stream(text("Да"), finished())
         service = ChatService(sessions, harness.client(), MINUTE)
 
-        async with service.reply(USER, conversation_id, "Привет", "token") as events:
+        async with _reply(service, conversation_id) as events:
             async for _ in events:
                 pass
 
@@ -224,11 +260,11 @@ def test_busy_conversation_returns_409(
             with TestClient(create_app(), headers=authorize(USER)) as client:
                 return client.post(
                     f"/conversations/{conversation_id}/messages",
-                    json={"content": "Привет"},
+                    json={"content": "Привет", "model": "qwen"},
                 ).status_code
 
         service = ChatService(sessions, HangingHarness(), MINUTE)
-        async with service.reply(USER, conversation_id, "Привет", "token"):
+        async with _reply(service, conversation_id):
             assert await asyncio.to_thread(ask_over_http) == 409
 
     _run(scenario)

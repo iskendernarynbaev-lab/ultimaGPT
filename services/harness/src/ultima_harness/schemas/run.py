@@ -12,6 +12,8 @@ class ChatMessage(BaseModel):
 class RunRequest(BaseModel):
     """Вся история диалога: сервис её не хранит."""
 
+    # id из каталога, а не название у провайдера.
+    model: Annotated[str, Field(min_length=1, max_length=50)]
     messages: Annotated[list[ChatMessage], Field(min_length=1, max_length=200)]
 
     @model_validator(mode="after")

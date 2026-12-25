@@ -27,12 +27,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     settings = ChatSettings()
     try:
         async with create_harness_http_client(settings.harness_url) as http:
-            app.state.chat_service = ChatService(
+            chat_service = ChatService(
                 session_factory,
                 HarnessClient(http),
                 run_timeout=timedelta(seconds=settings.run_timeout_seconds),
             )
+            app.state.chat_service = chat_service
             yield
+            await chat_service.wait_for_replies()
     finally:
         await engine.dispose()
 

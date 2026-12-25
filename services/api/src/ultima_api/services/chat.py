@@ -1,7 +1,7 @@
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Sequence
-from contextlib import aclosing, asynccontextmanager
+from collections.abc import AsyncGenerator, AsyncIterator, Generator, Sequence
+from contextlib import aclosing, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Literal, cast
@@ -51,6 +51,7 @@ class _Draft:
     """Ответ, который собирается из событий. Без итогового события он прерван."""
 
     started: ReplyStarted
+    model: str
     history: list[HistoryMessage]
     status: MessageStatus = MessageStatus.CANCELLED
     content: str = ""
@@ -109,6 +110,17 @@ class ChatService:
         self._session_factory = session_factory
         self._harness = harness
         self._run_timeout = run_timeout
+        self._active_replies = 0
+        self._idle = asyncio.Event()
+        self._idle.set()
+
+    async def wait_for_replies(self) -> None:
+        """Дождаться сохранения начатых ответов. Вызывать до закрытия базы."""
+        try:
+            async with asyncio.timeout(SAVE_TIMEOUT_SECONDS):
+                await self._idle.wait()
+        except TimeoutError:
+            logger.warning("Shutdown left %s replies unsaved", self._active_replies)
 
     async def list_messages(
         self, user_id: UUID, conversation_id: UUID, *, limit: int, before: int | None
@@ -123,25 +135,43 @@ class ChatService:
 
     @asynccontextmanager
     async def reply(
-        self, user_id: UUID, conversation_id: UUID, content: str, access_token: str
+        self,
+        user_id: UUID,
+        conversation_id: UUID,
+        content: str,
+        *,
+        model: str,
+        access_token: str,
     ) -> AsyncGenerator[AsyncIterator[ReplyEvent]]:
         """Сохранить вопрос и отдать события ответа.
 
         Выход из контекста завершает ответ в базе, даже если события дочитали
         не до конца: клиент мог отключиться в любой момент.
         """
-        draft = await self._start(user_id, conversation_id, content)
+        with self._track_reply():
+            draft = await self._start(user_id, conversation_id, content, model)
+            try:
+                async with aclosing(self._events(draft, access_token)) as events:
+                    yield events
+            finally:
+                if not draft.saved:
+                    # shield: сохранить нужно и тогда, когда сам запрос отменён.
+                    with anyio.move_on_after(SAVE_TIMEOUT_SECONDS, shield=True):
+                        await self._save(draft)
+
+    @contextmanager
+    def _track_reply(self) -> Generator[None]:
+        self._active_replies += 1
+        self._idle.clear()
         try:
-            async with aclosing(self._events(draft, access_token)) as events:
-                yield events
+            yield
         finally:
-            if not draft.saved:
-                # shield: сохранить нужно и тогда, когда сам запрос отменён.
-                with anyio.move_on_after(SAVE_TIMEOUT_SECONDS, shield=True):
-                    await self._save(draft)
+            self._active_replies -= 1
+            if not self._active_replies:
+                self._idle.set()
 
     async def _start(
-        self, user_id: UUID, conversation_id: UUID, content: str
+        self, user_id: UUID, conversation_id: UUID, content: str, model: str
     ) -> _Draft:
         async with self._session_factory() as session:
             messages = MessageRepository(session)
@@ -172,11 +202,12 @@ class ChatService:
                 role=MessageRole.ASSISTANT,
                 status=MessageStatus.RUNNING,
                 content="",
+                model=model,
             )
             await messages.add(answer)
             await session.commit()
         started = ReplyStarted(user_message_id=question.id, message_id=answer.id)
-        return _Draft(started, history)
+        return _Draft(started, model, history)
 
     async def _events(
         self, draft: _Draft, access_token: str
@@ -186,7 +217,7 @@ class ChatService:
         final: RunFinished | RunFailed | None = None
         try:
             async with aclosing(
-                self._harness.run(draft.history, access_token)
+                self._harness.run(draft.model, draft.history, access_token)
             ) as events:
                 while final is None:
                     # Лимит на ожидание события, а не на весь цикл: внутри
@@ -200,7 +231,10 @@ class ChatService:
                         yield event
         except (HarnessError, TimeoutError):
             logger.exception("Reply %s failed", draft.started.message_id)
-            final = RunFailed(message="Assistant is unavailable, try again later")
+            final = RunFailed(
+                code="unavailable",
+                message="Assistant is unavailable, try again later",
+            )
             draft.apply(final)
         # Сначала база, потом событие: увидев его, клиент может сразу читать историю.
         await self._save(draft)

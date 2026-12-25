@@ -22,15 +22,18 @@ from ultima_harness.llm.base import (
     Usage,
     UserMessage,
 )
+from ultima_harness.llm.catalog import AnthropicConfig
 from ultima_harness.llm.errors import (
     LanguageModelError,
     ModelAccessError,
+    ModelBillingError,
     ModelRateLimitError,
     ModelRequestError,
     ModelUnavailableError,
 )
 
-MAX_TOKENS = 64_000
+CHECK_TIMEOUT_SECONDS = 15
+FALLBACKS_BETA = "server-side-fallback-2026-07-01"
 STOP_REASONS = {
     "end_turn": StopReason.END_TURN,
     "stop_sequence": StopReason.END_TURN,
@@ -43,9 +46,11 @@ STOP_REASONS = {
 class AnthropicModel:
     """Claude через Messages API."""
 
-    def __init__(self, client: anthropic.AsyncAnthropic, model: str) -> None:
+    def __init__(
+        self, client: anthropic.AsyncAnthropic, config: AnthropicConfig
+    ) -> None:
         self._client = client
-        self._model = model
+        self._config = config
 
     async def stream(
         self,
@@ -54,24 +59,22 @@ class AnthropicModel:
         messages: Sequence[Message],
         tools: Sequence[ToolDefinition],
     ) -> AsyncGenerator[StreamEvent]:
-        # Без доступа SDK бросает TypeError, который не отличить от ошибки в коде.
-        if not (
-            self._client.api_key or self._client.auth_token or self._client.credentials
-        ):
-            raise ModelAccessError
+        config = self._config
         try:
             async with self._client.beta.messages.stream(
-                model=self._model,
-                max_tokens=MAX_TOKENS,
+                model=config.model,
+                max_tokens=config.max_tokens,
                 system=system,
                 messages=[_to_message(message) for message in messages],
                 tools=[_to_tool(tool) for tool in tools],
-                output_config={"effort": "medium"},
+                output_config=(
+                    {"effort": config.effort} if config.effort else anthropic.omit
+                ),
                 # История растёт с каждым шагом: кеш не даёт платить за неё заново.
                 cache_control={"type": "ephemeral"},
                 # При отказе защитных фильтров ответит запасная модель.
-                fallbacks="default",
-                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default" if config.fallbacks else anthropic.omit,
+                betas=[FALLBACKS_BETA] if config.fallbacks else anthropic.omit,
             ) as stream:
                 async for event in stream:
                     if event.type == "text":
@@ -93,6 +96,14 @@ class AnthropicModel:
             stop_reason=STOP_REASONS.get(response.stop_reason or "", StopReason.OTHER),
             usage=_to_usage(response.usage),
         )
+
+
+async def check_anthropic_key(client: anthropic.AsyncAnthropic) -> None:
+    """Список моделей: самый лёгкий запрос с ключом, и он бесплатный."""
+    try:
+        await client.models.list(limit=1, timeout=CHECK_TIMEOUT_SECONDS)
+    except anthropic.AnthropicError as error:
+        raise _translate_error(error) from error
 
 
 def _to_message(message: Message) -> BetaMessageParam:
@@ -134,6 +145,12 @@ def _to_usage(usage: BetaUsage) -> Usage:
 
 def _translate_error(error: anthropic.AnthropicError) -> LanguageModelError:
     match error:
+        # Раньше остальных: лимит расходов приходит с тем же 429, что и частые запросы.
+        case (
+            anthropic.APIStatusError(type="billing_error")
+            | anthropic.APIStatusError(error_code="enforced_spend_limit_reached")
+        ):
+            return ModelBillingError()
         case anthropic.AuthenticationError() | anthropic.PermissionDeniedError():
             return ModelAccessError()
         case anthropic.RateLimitError():

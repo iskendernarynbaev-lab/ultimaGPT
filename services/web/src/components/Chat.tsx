@@ -1,0 +1,134 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { Message } from "../api/types";
+import { useModels } from "../chat/models";
+import type { ChatStore } from "../chat/store";
+import { useTexts } from "../i18n/language";
+import { Composer } from "./Composer";
+import { MessageView } from "./MessageView";
+
+const STICK_DISTANCE = 80;
+
+interface Props {
+  id: string;
+  title: string | undefined;
+  store: ChatStore;
+}
+
+export function Chat({ id, title, store }: Props) {
+  const t = useTexts();
+  const chat = useSyncExternalStore(store.subscribe, () => store.get(id));
+  const { catalog } = useModels();
+  const [draft, setDraft] = useState("");
+  const scroller = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const heightBefore = useRef<number | null>(null);
+
+  useEffect(() => {
+    void store.open(id);
+  }, [store, id]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: реагируем на новые сообщения
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    if (heightBefore.current !== null) {
+      // Ранние сообщения добавились сверху: удерживаем то, что читает человек.
+      element.scrollTop += element.scrollHeight - heightBefore.current;
+      heightBefore.current = null;
+    } else if (atBottom.current) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [chat.messages]);
+
+  async function send(content: string, model: string) {
+    atBottom.current = true;
+    setDraft("");
+    const accepted = await store.send(id, content, model);
+    // Не затираем то, что успели написать за это время.
+    if (!accepted) setDraft((current) => current || content);
+  }
+
+  async function loadEarlier() {
+    heightBefore.current = scroller.current?.scrollHeight ?? null;
+    await store.loadEarlier(id);
+  }
+
+  /** Имя модели над ответом, если до этого в диалоге отвечала другая. */
+  function newModelName(messages: Message[], index: number) {
+    const model = messages[index]?.model;
+    const previous = messages.findLast(
+      (message, position) => position < index && message.model,
+    )?.model;
+    if (!model || !previous || model === previous) return undefined;
+    return catalog?.models.find(({ id }) => id === model)?.name ?? model;
+  }
+
+  const answering = chat.messages.at(-1)?.status === "running";
+
+  return (
+    <section className="chat">
+      <header className="chat-header">
+        <h1>{title ?? t.chat.untitled}</h1>
+      </header>
+      <div
+        ref={scroller}
+        className="chat-scroll"
+        onScroll={({ currentTarget: element }) => {
+          const below =
+            element.scrollHeight - element.scrollTop - element.clientHeight;
+          atBottom.current = below < STICK_DISTANCE;
+        }}
+      >
+        <div className="thread">
+          {chat.hasEarlier && (
+            <button type="button" className="load-more" onClick={loadEarlier}>
+              {t.chat.earlier}
+            </button>
+          )}
+          {chat.load === "loading" && (
+            <p className="thread-note">{t.chat.loading}</p>
+          )}
+          {chat.load === "ready" && chat.messages.length === 0 && (
+            <p className="thread-note">{t.chat.empty}</p>
+          )}
+          {chat.messages.map((message, index) => (
+            <MessageView
+              key={message.id}
+              message={message}
+              answeredBy={newModelName(chat.messages, index)}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="chat-footer">
+        {chat.error && (
+          <p className="chat-error" role="alert">
+            {t.errors[chat.error]}
+            {chat.load === "error" && (
+              <button type="button" onClick={() => void store.open(id)}>
+                {t.retry}
+              </button>
+            )}
+          </p>
+        )}
+        <Composer
+          variant="chat"
+          value={draft}
+          onChange={setDraft}
+          onSend={send}
+          onStop={chat.streaming ? () => store.stop(id) : undefined}
+          usedModel={chat.messages.findLast(({ model }) => model)?.model}
+          history={chat.messages.map((message) => message.content)}
+          disabled={chat.load !== "ready" || answering}
+          placeholder={t.chat.placeholder}
+        />
+      </div>
+    </section>
+  );
+}

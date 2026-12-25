@@ -29,7 +29,9 @@ class User(Base):
     )
     # Всегда в нижнем регистре: приводит к нему схема запроса.
     email: Mapped[str] = mapped_column(String(EMAIL_MAX_LENGTH), unique=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
+    # Нет у тех, кто входит только через Google.
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    google_subject: Mapped[str | None] = mapped_column(String(255), unique=True)
     # Строка с CHECK вместо типа ENUM: набор ролей проще менять миграцией.
     role: Mapped[Role] = mapped_column(
         Enum(

@@ -1,46 +1,210 @@
 # ultimaGPT
 
-Локальный AI-ассистент для разработки, работающий на localhost.
+A self-hosted AI assistant for developers that runs on your own machine and opens in the browser.
+Chat with a local model for free, or connect your own Claude API key and switch models in the middle of a conversation.
 
-Нужны [uv](https://docs.astral.sh/uv/), Docker и make.
+![A chat with syntax-highlighted code and the model picker](docs/screenshots/chat.png)
+
+## What it is
+
+ultimaGPT is a learning project built the way a production system would be: small services with clear
+boundaries, database migrations, strict typing and tests.
+
+The long-term goal is a coding agent in the spirit of Claude Code. **Today it is a chat assistant with a
+working agent loop**: the model can already call tools and use their results, but the only tool so far tells
+the current time. It cannot read or change your files yet. See the [roadmap](#roadmap).
+
+## Features
+
+- **Streaming chat.** Replies appear as they are generated, can be stopped, and keep going when you open another chat.
+- **Several models.** Pick a model next to the send button. Each reply remembers which model wrote it.
+- **Bring your own key.** The Claude key is checked with Anthropic, stored encrypted and never shown in full again.
+- **Tool calls.** The model's actions are visible in the conversation, with their input and result.
+- **Accounts.** Email and password or Google sign-in. Chats are visible only to their owner.
+- **English and Russian** interface.
+
+| Sign in | New chat |
+|---|---|
+| ![Login page](docs/screenshots/login.png) | ![New chat page](docs/screenshots/home.png) |
+
+![Window for connecting an Anthropic key](docs/screenshots/connect-key.png)
+
+## Architecture
+
+The browser talks to a single address. nginx serves the page and routes API requests to three services.
+
+```mermaid
+flowchart LR
+    browser([Browser]) --> web["web<br/>nginx + React<br/>:3000"]
+    web -->|"/api/auth, /api/users"| auth["auth<br/>accounts, tokens<br/>:8001"]
+    web -->|"other /api"| api["api<br/>chats, messages<br/>:8000"]
+    web -->|"/api/models, /api/keys"| harness["harness<br/>agent, models, keys<br/>:8002"]
+    api -->|"runs, SSE"| harness
+    auth --> google[Google OAuth]
+    harness --> ollama["Ollama<br/>(local)"]
+    harness --> anthropic[Claude API]
+    auth & api & harness --> db[("PostgreSQL<br/>one schema per service")]
+```
+
+| Service | Responsibility | Database schema |
+|---|---|---|
+| [`web`](services/web) | React interface, nginx as the single entry point | – |
+| [`api`](services/api) | Chats, message history, saving replies | `ultima_db` |
+| [`auth`](services/auth) | Users, sign-in, access and refresh tokens | `ultima_auth` |
+| [`harness`](services/harness) | Agent loop, tools, model catalog, users' provider keys | `ultima_harness` |
+
+Services never import each other's code or read each other's tables. They communicate only over HTTP.
+
+### What happens when you send a message
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as api
+    participant H as harness
+    participant M as Model
+    B->>A: question + model id
+    A->>A: save the question, load the history
+    A->>H: POST /runs (history, user's token)
+    H->>H: find the model, decrypt the user's key if needed
+    loop until the model gives a final answer
+        H->>M: history + available tools
+        M-->>H: text or a tool call
+        H->>H: run the tool, add the result
+    end
+    H-->>A: events (SSE)
+    A-->>B: the same events as they arrive
+    A->>A: save the reply
+```
+
+If the browser disconnects, `api` stops the run and saves the part of the reply it has received.
+
+### Inside a service
+
+Python services share one layout, and dependencies point in one direction:
+
+```
+routers/       HTTP: parse the request, shape the response
+   ↓
+services/      use cases and transactions
+   ↓
+repositories/  database queries
+   ↓
+models/        tables
+```
+
+In `harness` the agent loop knows only the interface in
+[`llm/base.py`](services/harness/src/ultima_harness/llm/base.py). Each provider is an adapter behind it, so the
+loop does not change when a new one is added.
+
+### Security
+
+- Passwords are hashed with Argon2id. Refresh tokens are single-use and stored only as hashes.
+- Access tokens are signed by `auth` with a private key. `api` and `harness` verify them with the public key,
+  without calling `auth`.
+- Provider keys are encrypted with AES-256-GCM and bound to their owner. They go from the browser straight to
+  `harness`, so `api` never sees them.
+- Model output is treated as untrusted: it is rendered as Markdown without raw HTML or external images.
+
+## Tech stack
+
+**Backend:** Python 3.13, FastAPI, SQLAlchemy 2 (async), PostgreSQL 16+, Alembic, uv<br>
+**Frontend:** React 19, TypeScript, Vite, nginx<br>
+**Quality:** Ruff, pyright (strict), pytest with Testcontainers, Biome, Vitest
+
+## Getting started
+
+You need Docker (Docker Desktop or Colima), [uv](https://docs.astral.sh/uv/), Node.js 24+ and make.
+
+**1. Prepare a local model** (skip this if you will only use Claude). Install [Ollama](https://ollama.com),
+then create the model the catalog expects, Qwen3 14B with a 32K context window. The download is about 9 GB.
 
 ```bash
-make setup     # зависимости, .env и ключи для токенов
-make db-up     # Postgres в Docker
-make migrate   # таблицы
-make dev                 # API на порту 8000
-make dev SERVICE=auth    # авторизация на порту 8001, в другом терминале
-make dev SERVICE=harness # агент на порту 8002, в третьем терминале
+ollama pull qwen3:14b
+printf 'FROM qwen3:14b\nPARAMETER num_ctx 32768\n' > Modelfile
+ollama create qwen3-14b-32k -f Modelfile
+rm Modelfile
 ```
 
-Все эндпоинты API, кроме `/health`, требуют access-токен: получи его через `POST /auth/login` на порту 8001.
-
-Чтобы поговорить с агентом, запусти все три сервиса, создай диалог через `POST /conversations` и отправь
-сообщение в `POST /conversations/{id}/messages`. Ответ приходит потоком и сохраняется в базе.
-
-По умолчанию агент работает с Claude, ему нужен доступ к Claude API:
+**2. Start the project.**
 
 ```bash
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+make setup     # dependencies, .env and secret keys
+make db-up     # PostgreSQL in Docker
+make migrate   # create the tables
+make up        # build and start all services
 ```
 
-Ключ `ANTHROPIC_API_KEY` можно записать в `.env`.
+Open <http://localhost:3000> and create an account.
 
-Другую модель выбирают в `.env`. Подходит любой сервер с Chat Completions API, например локальная Ollama:
+To use a PostgreSQL server you already have, put its settings in `.env` and skip `make db-up`.
+
+> [!IMPORTANT]
+> `make setup` creates `.secrets/harness_master.key`, which encrypts users' provider keys. If you lose it,
+> saved keys cannot be read and must be entered again. Neither `.secrets/` nor `.env` is committed to git.
+
+### Models
+
+Models are listed in [`models.toml`](services/harness/src/ultima_harness/models.toml):
+
+- **Qwen3 14B** runs through Ollama and needs no key. To use another server with a Chat Completions API,
+  set `OPENAI_BASE_URL` (for `make dev`) or `DOCKER_OPENAI_BASE_URL` (for `make up`) in `.env`.
+  The model must support tool calling.
+- **Claude Opus 5.6** needs your own key from the [Claude Console](https://platform.claude.com/settings/keys).
+  Choose it in the model picker and paste the key there.
+
+### Google sign-in (optional)
+
+The button stays hidden until this is configured.
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/auth/clients), create a project and fill in the
+   consent screen (Audience: External). Until the app is published, only accounts listed under Test users can sign in.
+2. Create a client of type Web application with these redirect URIs:
+   `http://localhost:3000/auth/google` and `http://127.0.0.1:3000/auth/google`.
+3. Put the values in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then run `make up`.
+
+## Development
+
+Run each service in its own terminal, with automatic reload:
+
+```bash
+make dev                   # api, port 8000
+make dev SERVICE=auth      # port 8001
+make dev SERVICE=harness   # port 8002
+make dev-web               # port 3000
+```
+
+| Command | What it does |
+|---|---|
+| `make check` | Linters, type checks and all tests (Docker must be running) |
+| `make format` | Format the code |
+| `make logs` / `make down` | Show logs / stop the services |
+| `make migration SERVICE=api NAME="..."` | Create a migration from model changes |
+| `make rollback SERVICE=api` | Undo the last migration; this can delete data |
+| `make create-admin EMAIL=...` | Create an administrator |
+
+`make help` lists everything. Interactive API docs are at `/docs` on ports 8000, 8001 and 8002.
 
 ```
-HARNESS_PROVIDER=openai_compatible
-HARNESS_MODEL=qwen3-14b-32k
-OPENAI_BASE_URL=http://127.0.0.1:11434/v1
+services/
+├── api/       chats and messages
+├── auth/      accounts and tokens
+├── harness/   agent, tools and model providers
+└── web/       browser interface
+compose.yaml   all services in Docker
+Dockerfile     one image recipe for the Python services
+Makefile       all commands
+CLAUDE.md      development rules
 ```
 
-Модель должна уметь вызывать инструменты. Для платных сервисов добавь `OPENAI_API_KEY`.
+Code comments and development rules are written in Russian.
 
-Первый администратор: `make create-admin EMAIL=me@example.com`.
+## Roadmap
 
-- Проверка состояния: http://127.0.0.1:8000/health
-- Документация: http://127.0.0.1:8000/docs и http://127.0.0.1:8001/docs
-
-Откатить последнюю миграцию: `make rollback`, несколько: `make rollback STEPS=2`, для авторизации: `make rollback SERVICE=auth`. Откат удаляет таблицы вместе с данными.
-
-Другой порт: `make dev PORT=9000`. Все команды: `make help`. Правила разработки: [CLAUDE.md](CLAUDE.md).
+- [x] Agent loop with tools and interchangeable model providers
+- [x] Web interface, accounts, model choice and personal keys
+- [ ] Read a project: list files, open them, search the code
+- [ ] Edit files, with a diff to approve before anything changes
+- [ ] Run commands and tests in an isolated environment
+- [ ] Long tasks: planning, history compaction, project memory
+- [ ] MCP servers and document search (RAG)

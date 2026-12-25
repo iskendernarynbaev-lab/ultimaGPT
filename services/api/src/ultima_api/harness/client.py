@@ -2,7 +2,7 @@ from collections.abc import AsyncGenerator, Sequence
 from typing import Literal, TypedDict
 
 import httpx2
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from ultima_api.harness.events import (
     HarnessEvent,
@@ -20,6 +20,13 @@ class HistoryMessage(TypedDict):
     content: str
 
 
+class _Refusal(BaseModel):
+    """Ошибка, причину которой пользователь может исправить: например, нет ключа."""
+
+    code: str
+    detail: str
+
+
 class HarnessError(Exception):
     """Harness недоступен или нарушил контракт. Причина для логов, не для клиента."""
 
@@ -34,20 +41,19 @@ class HarnessClient:
         self._http = http
 
     async def run(
-        self, history: Sequence[HistoryMessage], access_token: str
+        self, model: str, history: Sequence[HistoryMessage], access_token: str
     ) -> AsyncGenerator[HarnessEvent]:
         """Запустить агента. Последнее событие всегда RunFinished или RunFailed."""
         try:
             async with self._http.sse(
                 "/runs",
                 method="POST",
-                json={"messages": history},
+                json={"model": model, "messages": history},
                 headers={"Authorization": f"Bearer {access_token}"},
             ) as source:
                 if not source.response.is_success:
-                    raise HarnessError(
-                        f"Expected status 200, got {source.response.status_code}"
-                    )
+                    yield await _to_failure(source.response)
+                    return
                 async for item in source:
                     event = harness_event_adapter.validate_json(item.data)
                     yield event
@@ -61,3 +67,11 @@ class HarnessClient:
                 f"Unexpected event: {error.errors(include_input=False)}"
             ) from None
         raise HarnessError("Stream ended without run_finished or run_failed")
+
+
+async def _to_failure(response: httpx2.Response) -> RunFailed:
+    try:
+        refusal = _Refusal.model_validate_json(await response.aread())
+    except ValidationError:
+        raise HarnessError(f"Expected status 200, got {response.status_code}") from None
+    return RunFailed(code=refusal.code, message=refusal.detail)

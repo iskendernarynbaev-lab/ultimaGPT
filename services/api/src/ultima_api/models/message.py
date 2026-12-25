@@ -21,6 +21,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from ultima_api.db.base import Base
 from ultima_api.models.conversation import Conversation
 
+MODEL_MAX_LENGTH = 50
+
 
 class MessageRole(StrEnum):
     USER = "user"
@@ -74,6 +76,8 @@ class Message(Base):
     role: Mapped[MessageRole] = mapped_column(_check_enum(MessageRole, "role"))
     status: Mapped[MessageStatus] = mapped_column(_check_enum(MessageStatus, "status"))
     content: Mapped[str] = mapped_column(Text)
+    # Кто ответил. Пусто у вопросов и у ответов, сохранённых до выбора моделей.
+    model: Mapped[str | None] = mapped_column(String(MODEL_MAX_LENGTH))
     # Вызовы инструментов с результатами, в порядке запуска.
     tool_calls: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, server_default=text("'[]'::jsonb")

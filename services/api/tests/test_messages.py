@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 UNAVAILABLE = {
     "type": "run_failed",
+    "code": "unavailable",
     "message": "Assistant is unavailable, try again later",
 }
 
@@ -20,8 +21,10 @@ def path(client: TestClient, harness: FakeHarness) -> str:
     return f"/conversations/{conversation['id']}/messages"
 
 
-def _send(client: TestClient, path: str, content: str) -> list[dict[str, Any]]:
-    response = client.post(path, json={"content": content})
+def _send(
+    client: TestClient, path: str, content: str, model: str = "qwen"
+) -> list[dict[str, Any]]:
+    response = client.post(path, json={"content": content, "model": model})
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     return [
@@ -67,6 +70,37 @@ def test_harness_gets_whole_history_and_user_token(
     ]
     token = client.headers["Authorization"]
     assert harness.requests[-1].headers["Authorization"] == token
+
+
+def test_model_is_chosen_for_each_question(
+    client: TestClient, harness: FakeHarness, path: str
+) -> None:
+    harness.will_stream(text("Да"), finished())
+    harness.will_stream(text("Да"), finished())
+
+    _send(client, path, "Первый", "qwen")
+    _send(client, path, "Второй", "claude")
+
+    sent = [json.loads(request.content)["model"] for request in harness.requests]
+    assert sent == ["qwen", "claude"]
+    messages = client.get(path).json()
+    assert [item["model"] for item in messages] == [None, "qwen", None, "claude"]
+
+
+def test_refusal_of_harness_keeps_its_code(
+    client: TestClient, harness: FakeHarness, path: str
+) -> None:
+    refusal = {"code": "key_required", "detail": "Model needs your key"}
+    harness.will_respond(httpx2.Response(409, json=refusal))
+
+    events = _send(client, path, "Привет")
+
+    assert events[-1] == {
+        "type": "run_failed",
+        "code": "key_required",
+        "message": "Model needs your key",
+    }
+    assert client.get(path).json()[-1]["status"] == "failed"
 
 
 def test_history_contains_only_this_conversation(
@@ -161,7 +195,11 @@ def test_partial_answer_survives_broken_stream(
 def test_conversation_continues_after_failed_reply(
     client: TestClient, harness: FakeHarness, path: str
 ) -> None:
-    failure = {"type": "run_failed", "message": "Model rejected the request"}
+    failure = {
+        "type": "run_failed",
+        "code": "model_request",
+        "message": "Model rejected the request",
+    }
     harness.will_stream(failure)
     harness.will_stream(text("Да"), finished())
 
@@ -190,7 +228,7 @@ def test_messages_are_paginated_from_the_end(
 def test_invalid_content_is_rejected(
     client: TestClient, harness: FakeHarness, path: str, content: str
 ) -> None:
-    response = client.post(path, json={"content": content})
+    response = client.post(path, json={"content": content, "model": "qwen"})
 
     assert response.status_code == 422
     assert client.get(path).json() == []
@@ -205,7 +243,10 @@ def test_foreign_conversation_looks_missing(
     method: str,
 ) -> None:
     response = client.request(
-        method, path, json={"content": "Привет"}, headers=authorize(uuid4())
+        method,
+        path,
+        json={"content": "Привет", "model": "qwen"},
+        headers=authorize(uuid4()),
     )
 
     assert response.status_code == 404
@@ -223,3 +264,13 @@ def test_conversation_with_messages_can_be_deleted(
 
     assert response.status_code == 204
     assert client.get(path).status_code == 404
+
+
+@pytest.mark.parametrize("model", ["", "x" * 51, "../qwen"])
+def test_malformed_model_is_rejected(
+    client: TestClient, harness: FakeHarness, path: str, model: str
+) -> None:
+    response = client.post(path, json={"content": "Привет", "model": model})
+
+    assert response.status_code == 422
+    assert harness.requests == []

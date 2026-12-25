@@ -47,6 +47,10 @@ class AuthService:
         self._refresh_token_ttl = refresh_token_ttl
 
     async def login(self, email: str, password: str) -> TokenPair:
+        return await self.open_session(await self.check_password(email, password))
+
+    async def check_password(self, email: str, password: str) -> User:
+        """Вернуть активного пользователя или бросить InvalidCredentialsError."""
         user = await self._users.get_by_email(email)
         password_matches = await self._passwords.verify(
             password, user.password_hash if user else None
@@ -54,7 +58,10 @@ class AuthService:
         if user is None or not password_matches or not user.is_active:
             logger.warning("Login failed")
             raise InvalidCredentialsError
+        return user
 
+    async def open_session(self, user: User) -> TokenPair:
+        """Начать новую сессию проверенного пользователя и завершить транзакцию."""
         await self._refresh_tokens.delete_expired_for_user(user.id, datetime.now(UTC))
         tokens = await self._issue_tokens(user, session_id=uuid4())
         await self._session.commit()

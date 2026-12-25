@@ -7,13 +7,19 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from ultima_auth.exceptions import InvalidTokenError, PermissionDeniedError
+from ultima_auth.exceptions import (
+    GoogleSignInDisabledError,
+    InvalidTokenError,
+    PermissionDeniedError,
+)
+from ultima_auth.google import GoogleClient
 from ultima_auth.models import Role, User
 from ultima_auth.repositories.refresh_token import RefreshTokenRepository
 from ultima_auth.repositories.user import UserRepository
 from ultima_auth.security.passwords import PasswordHasher
-from ultima_auth.security.tokens import AccessTokens
+from ultima_auth.security.tokens import AccessTokens, GoogleLinkTokens
 from ultima_auth.services.auth import AuthService
+from ultima_auth.services.google import GoogleAuthService
 from ultima_auth.services.user import UserService
 
 
@@ -25,6 +31,8 @@ class Resources:
     passwords: PasswordHasher
     access_tokens: AccessTokens
     refresh_token_ttl: timedelta
+    google_link_tokens: GoogleLinkTokens
+    google: GoogleClient | None
 
 
 def get_resources(request: Request) -> Resources:
@@ -64,6 +72,26 @@ def get_user_service(session: SessionDep, resources: ResourcesDep) -> UserServic
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_google_auth_service(
+    session: SessionDep, resources: ResourcesDep, auth: AuthServiceDep
+) -> GoogleAuthService:
+    return GoogleAuthService(
+        auth=auth,
+        users=UserRepository(session),
+        link_tokens=resources.google_link_tokens,
+    )
+
+
+def get_google_client(resources: ResourcesDep) -> GoogleClient:
+    if resources.google is None:
+        raise GoogleSignInDisabledError
+    return resources.google
+
+
+GoogleAuthServiceDep = Annotated[GoogleAuthService, Depends(get_google_auth_service)]
+GoogleClientDep = Annotated[GoogleClient, Depends(get_google_client)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 
 # auto_error=False: ответ об ошибке формируем сами, одинаково для всех случаев.

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": { "includes": ["**", "!dist"] },
+  "formatter": { "indentStyle": "space" },
+  "linter": {
+    "domains": { "react": "recommended" },
+    // Правило сравнивает селекторы из разных блоков, которые никогда не пересекаются.
+    "rules": { "style": { "noDescendingSpecificity": "off" } }
+  }
+}
