@@ -10,6 +10,8 @@ package = false
 
 [tool.uv.workspace]
 members = ["services/*"]
+# Фронтенд: npm-пакет, а не Python.
+exclude = ["services/web"]
 
 [tool.ruff]
 line-length = 88

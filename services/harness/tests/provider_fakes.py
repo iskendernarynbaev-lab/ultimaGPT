@@ -12,9 +12,21 @@ from openai import DefaultAsyncHttpxClient as OpenAIHttpClient
 
 from ultima_harness.llm.anthropic import AnthropicModel
 from ultima_harness.llm.base import LanguageModel, StopReason
+from ultima_harness.llm.catalog import AnthropicConfig
 from ultima_harness.llm.openai_compatible import OpenAICompatibleModel
 
 type Json = dict[str, Any]
+
+CLAUDE = AnthropicConfig(
+    id="claude",
+    name="Claude",
+    provider="anthropic",
+    model="test-model",
+    context_window=1000,
+    max_tokens=100,
+    effort="low",
+    fallbacks=True,
+)
 
 
 @dataclass
@@ -28,6 +40,9 @@ class Reply:
 @dataclass
 class ErrorReply:
     status_code: int
+    # Только у Anthropic: тип и код ошибки.
+    type: str = "api_error"
+    error_code: str | None = None
 
 
 @dataclass
@@ -50,18 +65,24 @@ class ProviderFake(Protocol):
 
 
 class AnthropicFake:
-    def connect(self, *replies: Reply | ErrorReply) -> tuple[LanguageModel, list[Json]]:
-        transport = FakeTransport([self._respond(reply) for reply in replies])
+    def connect(
+        self, *replies: Reply | ErrorReply, config: AnthropicConfig = CLAUDE
+    ) -> tuple[LanguageModel, list[Json]]:
+        transport = FakeTransport([self.respond(reply) for reply in replies])
         client = AsyncAnthropic(
             api_key="test",
             max_retries=0,
             http_client=DefaultAsyncHttpxClient(transport=transport.build()),
         )
-        return AnthropicModel(client, "test-model"), transport.requests
+        return AnthropicModel(client, config), transport.requests
 
-    def _respond(self, reply: Reply | ErrorReply) -> httpx2.Response:
+    def respond(self, reply: Reply | ErrorReply) -> httpx2.Response:
         if isinstance(reply, ErrorReply):
-            error = {"type": "api_error", "message": "secret detail"}
+            error = {
+                "type": reply.type,
+                "message": "secret detail",
+                "details": {"error_code": reply.error_code},
+            }
             return httpx2.Response(
                 reply.status_code, json={"type": "error", "error": error}
             )

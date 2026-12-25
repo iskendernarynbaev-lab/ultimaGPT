@@ -1,0 +1,39 @@
+# Секреты: пароли, ключи API и ключи подписи токенов
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Фронтенд
+node_modules/
+
+# Кеш инструментов и отчёты
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Локальные данные и логи
+*.log
+*.sqlite3
+*.dump
+
+# Редакторы и система
+.idea/
+.vscode/
+.DS_Store
+
+# Личные настройки Claude Code
+.claude/settings.local.json
+CLAUDE.local.md

@@ -1,0 +1,23 @@
+# Модели, которые можно выбрать в интерфейсе. Секретов здесь нет: ключи вводят
+# пользователи, адрес локального сервера берётся из OPENAI_BASE_URL.
+#
+# id попадает в историю диалогов, поэтому после появления модели его не менять.
+
+default = "qwen-local"
+
+[[models]]
+id = "qwen-local"
+name = "Qwen3 14B"
+provider = "openai_compatible"
+model = "qwen3-14b-32k"
+context_window = 32_000
+
+[[models]]
+id = "claude-opus"
+name = "Claude Opus 5.6"
+provider = "anthropic"
+model = "claude-opus-5-6"
+context_window = 1_000_000
+max_tokens = 64_000
+effort = "medium"
+fallbacks = true

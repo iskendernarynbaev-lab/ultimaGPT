@@ -1,7 +1,80 @@
 name: ultimagpt
 
+# 127.0.0.1 внутри контейнера – это сам контейнер, а не твой компьютер.
+# Поэтому локальная база доступна как host.docker.internal.
+x-database: &database
+  POSTGRES_HOST: host.docker.internal
+  POSTGRES_PORT: ${POSTGRES_PORT:?run make setup}
+  POSTGRES_USER: ${POSTGRES_USER:?run make setup}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make setup}
+  POSTGRES_DB: ${POSTGRES_DB:?run make setup}
+
 services:
+  api:
+    build:
+      context: .
+      args:
+        SERVICE: api
+    environment:
+      <<: *database
+      PORT: 8000
+      AUTH_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public
+      API_HARNESS_URL: http://harness:8002
+      API_RUN_TIMEOUT_SECONDS: ${API_RUN_TIMEOUT_SECONDS:-}
+    secrets:
+      - jwt_public
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  auth:
+    build:
+      context: .
+      args:
+        SERVICE: auth
+    # Закрытый ключ может читать только его владелец, то есть твой пользователь.
+    user: "${HOST_UID:-501}"
+    environment:
+      <<: *database
+      PORT: 8001
+      AUTH_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      AUTH_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public
+    secrets:
+      - jwt_private
+      - jwt_public
+    ports:
+      - "127.0.0.1:8001:8001"
+
+  harness:
+    build:
+      context: .
+      args:
+        SERVICE: harness
+    # Мастер-ключ, как и закрытый ключ auth, читает только его владелец.
+    user: "${HOST_UID:-501}"
+    environment:
+      <<: *database
+      PORT: 8002
+      AUTH_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public
+      HARNESS_MASTER_KEY_FILE: /run/secrets/harness_master
+      HARNESS_MAX_TURNS: ${HARNESS_MAX_TURNS:-}
+      OPENAI_BASE_URL: ${DOCKER_OPENAI_BASE_URL:-http://host.docker.internal:11434/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    secrets:
+      - harness_master
+      - jwt_public
+    ports:
+      - "127.0.0.1:8002:8002"
+
+  web:
+    build: services/web
+    ports:
+      - "127.0.0.1:3000:8080"
+
+  # Запускается только через make db-up. Не нужна, если Postgres уже установлен.
   postgres:
+    profiles: [db]
     image: postgres:18-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?run make setup}
@@ -16,6 +89,14 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+secrets:
+  jwt_private:
+    file: .secrets/auth_jwt_private.pem
+  jwt_public:
+    file: .secrets/auth_jwt_public.pem
+  harness_master:
+    file: .secrets/harness_master.key
 
 volumes:
   postgres-data:

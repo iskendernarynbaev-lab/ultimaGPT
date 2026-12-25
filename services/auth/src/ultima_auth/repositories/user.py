@@ -37,6 +37,11 @@ class UserRepository:
     async def get_by_email(self, email: str) -> User | None:
         return await self._session.scalar(select(User).where(User.email == email))
 
+    async def get_by_google_subject(self, subject: str) -> User | None:
+        return await self._session.scalar(
+            select(User).where(User.google_subject == subject)
+        )
+
     async def list_recent(
         self, *, role: Role | None, is_active: bool | None, limit: int, offset: int
     ) -> tuple[Sequence[User], int]:

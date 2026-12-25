@@ -38,7 +38,10 @@ class RunFinished(BaseModel):
 
 
 class RunFailed(BaseModel):
+    """По code интерфейс выбирает, что показать пользователю."""
+
     type: Literal["run_failed"] = "run_failed"
+    code: str
     message: str
 
 

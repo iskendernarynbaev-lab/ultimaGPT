@@ -31,7 +31,11 @@ async def open_reply(
     эндпоинта при отключении клиента FastAPI может бросить недочитанным.
     """
     async with service.reply(
-        user_id, conversation_id, payload.content, access_token
+        user_id,
+        conversation_id,
+        payload.content,
+        model=payload.model,
+        access_token=access_token,
     ) as events:
         yield events
 

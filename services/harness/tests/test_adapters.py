@@ -6,8 +6,8 @@ from collections.abc import Sequence
 from typing import Any
 
 import pytest
-from anthropic import AsyncAnthropic
 from provider_fakes import (
+    CLAUDE,
     AnthropicFake,
     ErrorReply,
     OpenAIFake,
@@ -16,7 +16,6 @@ from provider_fakes import (
     openai_stream,
 )
 
-from ultima_harness.llm.anthropic import AnthropicModel
 from ultima_harness.llm.base import (
     LanguageModel,
     Message,
@@ -33,6 +32,7 @@ from ultima_harness.llm.base import (
 from ultima_harness.llm.errors import (
     LanguageModelError,
     ModelAccessError,
+    ModelBillingError,
     ModelRateLimitError,
     ModelRequestError,
     ModelUnavailableError,
@@ -227,11 +227,37 @@ def test_openai_stream_cut_off_midway_is_an_error() -> None:
         _ask(model)
 
 
-def test_anthropic_without_credentials_is_an_access_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    client = AsyncAnthropic(api_key="test")
-    monkeypatch.setattr(client, "api_key", None)
+@pytest.mark.parametrize(
+    "reply",
+    [
+        ErrorReply(402, type="billing_error"),
+        ErrorReply(
+            429, type="rate_limit_error", error_code="enforced_spend_limit_reached"
+        ),
+    ],
+    ids=["no-credits", "spend-limit"],
+)
+def test_anthropic_billing_problem_is_not_a_rate_limit(reply: ErrorReply) -> None:
+    model, _ = AnthropicFake().connect(reply)
 
-    with pytest.raises(ModelAccessError):
-        _ask(AnthropicModel(client, "test-model"))
+    with pytest.raises(ModelBillingError):
+        _ask(model)
+
+
+def test_anthropic_gets_parameters_of_chosen_model() -> None:
+    model, requests = AnthropicFake().connect(Reply(text="ok"))
+
+    _ask(model)
+
+    assert requests[0]["max_tokens"] == 100
+    assert requests[0]["output_config"] == {"effort": "low"}
+    assert requests[0]["fallbacks"] == "default"
+
+
+def test_anthropic_does_not_get_unsupported_parameters() -> None:
+    config = CLAUDE.model_copy(update={"effort": None, "fallbacks": False})
+    model, requests = AnthropicFake().connect(Reply(text="ok"), config=config)
+
+    _ask(model)
+
+    assert not {"output_config", "fallbacks"} & requests[0].keys()

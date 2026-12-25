@@ -6,12 +6,16 @@ from uuid import UUID
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from ultima_auth.exceptions import InvalidTokenError
+from ultima_auth.exceptions import GoogleSignInError, InvalidTokenError
+from ultima_auth.google import GoogleIdentity
 from ultima_auth.models import Role
 
 ALGORITHM = "EdDSA"
 ISSUER = "ultima-auth"
 AUDIENCE = "ultima"
+# Другой получатель: этот токен не подойдёт вместо access-токена, и наоборот.
+GOOGLE_LINK_AUDIENCE = "ultima-google-link"
+GOOGLE_LINK_TTL = timedelta(minutes=10)
 
 
 class AccessTokens:
@@ -48,6 +52,38 @@ class AccessTokens:
             return UUID(claims["sub"])
         except (jwt.InvalidTokenError, ValueError) as error:
             raise InvalidTokenError from error
+
+
+class GoogleLinkTokens:
+    """Помнит проверенный аккаунт Google, пока пользователь вводит пароль."""
+
+    def __init__(self, private_key: Ed25519PrivateKey) -> None:
+        self._private_key = private_key
+        self._public_key = private_key.public_key()
+
+    def issue(self, identity: GoogleIdentity) -> str:
+        claims = {
+            "iss": ISSUER,
+            "aud": GOOGLE_LINK_AUDIENCE,
+            "sub": identity.subject,
+            "email": identity.email,
+            "exp": datetime.now(UTC) + GOOGLE_LINK_TTL,
+        }
+        return jwt.encode(claims, self._private_key, algorithm=ALGORITHM)
+
+    def verify(self, token: str) -> GoogleIdentity:
+        try:
+            claims = jwt.decode(
+                token,
+                self._public_key,
+                algorithms=[ALGORITHM],
+                audience=GOOGLE_LINK_AUDIENCE,
+                issuer=ISSUER,
+                options={"require": ["exp", "sub", "email"]},
+            )
+        except jwt.InvalidTokenError as error:
+            raise GoogleSignInError from error
+        return GoogleIdentity(subject=claims["sub"], email=claims["email"])
 
 
 def generate_refresh_token() -> str:

@@ -35,14 +35,13 @@ If a request needs a tool you do not have, say so."""
 class AgentRunner:
     """Цикл агента: модель отвечает или просит инструменты, и так до ответа."""
 
-    def __init__(
-        self, model: LanguageModel, tools: ToolRegistry, max_turns: int
-    ) -> None:
-        self._model = model
+    def __init__(self, tools: ToolRegistry, max_turns: int) -> None:
         self._tools = tools
         self._max_turns = max_turns
 
-    async def run(self, history: Sequence[Message]) -> AsyncGenerator[AgentEvent]:
+    async def run(
+        self, model: LanguageModel, history: Sequence[Message]
+    ) -> AsyncGenerator[AgentEvent]:
         """Выполнить запуск. Последнее событие всегда RunFinished или RunFailed.
 
         Ошибки приходят событием, а не исключением: к этому моменту клиент
@@ -50,23 +49,25 @@ class AgentRunner:
         """
         try:
             # aclosing сразу обрывает запрос к модели, если клиент отключился.
-            async with aclosing(self._loop(history)) as events:
+            async with aclosing(self._loop(model, history)) as events:
                 async for event in events:
                     yield event
         except LanguageModelError as error:
             logger.exception("Model request failed")
-            yield RunFailed(message=str(error))
+            yield RunFailed(code=error.code, message=str(error))
         except Exception:
             logger.exception("Run failed")
-            yield RunFailed(message="Internal error, see harness logs")
+            yield RunFailed(code="internal", message="Internal error, see harness logs")
 
-    async def _loop(self, history: Sequence[Message]) -> AsyncGenerator[AgentEvent]:
+    async def _loop(
+        self, model: LanguageModel, history: Sequence[Message]
+    ) -> AsyncGenerator[AgentEvent]:
         messages = [*history]
         usage = Usage()
         for _ in range(self._max_turns):
             turn: TurnFinished | None = None
             async with aclosing(
-                self._model.stream(
+                model.stream(
                     system=SYSTEM_PROMPT,
                     messages=messages,
                     tools=self._tools.definitions(),

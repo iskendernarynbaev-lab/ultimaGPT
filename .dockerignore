@@ -1,0 +1,7 @@
+# В образ попадает только перечисленное: так секреты не утекут в него случайно.
+*
+!pyproject.toml
+!uv.lock
+!services/*/pyproject.toml
+!services/*/src
+**/__pycache__

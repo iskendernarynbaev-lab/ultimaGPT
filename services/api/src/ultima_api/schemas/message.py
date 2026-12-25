@@ -5,6 +5,9 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from ultima_api.models import MessageRole, MessageStatus
+from ultima_api.models.message import MODEL_MAX_LENGTH
+
+MODEL_PATTERN = rf"^[a-z0-9-]{{1,{MODEL_MAX_LENGTH}}}$"
 
 
 def _check_content(value: str) -> str:
@@ -18,6 +21,8 @@ def _check_content(value: str) -> str:
 class MessageCreate(BaseModel):
     # Пробелы по краям сохраняем: в начале может быть отступ кода.
     content: Annotated[str, Field(max_length=100_000), AfterValidator(_check_content)]
+    # id из каталога harness. Есть ли там такая модель, проверяет он сам.
+    model: Annotated[str, Field(pattern=MODEL_PATTERN)]
 
 
 class ToolCallResponse(BaseModel):
@@ -37,6 +42,7 @@ class MessageResponse(BaseModel):
     role: MessageRole
     status: MessageStatus
     content: str
+    model: str | None
     tool_calls: list[ToolCallResponse]
     stop_reason: str | None
     input_tokens: int | None

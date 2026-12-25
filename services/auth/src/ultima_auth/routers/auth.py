@@ -29,7 +29,7 @@ async def login(
     payload: LoginRequest, service: AuthServiceDep, response: Response
 ) -> TokenResponse:
     tokens = await service.login(payload.email, payload.password.get_secret_value())
-    return _token_response(tokens, response)
+    return to_token_response(tokens, response)
 
 
 @router.post(
@@ -38,7 +38,7 @@ async def login(
 async def refresh(
     payload: RefreshTokenRequest, service: AuthServiceDep, response: Response
 ) -> TokenResponse:
-    return _token_response(await service.refresh(payload.refresh_token), response)
+    return to_token_response(await service.refresh(payload.refresh_token), response)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -46,7 +46,7 @@ async def logout(payload: RefreshTokenRequest, service: AuthServiceDep) -> None:
     await service.logout(payload.refresh_token)
 
 
-def _token_response(tokens: TokenPair, response: Response) -> TokenResponse:
+def to_token_response(tokens: TokenPair, response: Response) -> TokenResponse:
     response.headers["Cache-Control"] = "no-store"
     return TokenResponse(
         access_token=tokens.access_token,

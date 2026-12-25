@@ -35,7 +35,10 @@ class RunFinished(BaseModel):
 
 
 class RunFailed(BaseModel):
+    """code: код из llm/errors.py или internal."""
+
     type: Literal["run_failed"] = "run_failed"
+    code: str
     message: str
 
 
