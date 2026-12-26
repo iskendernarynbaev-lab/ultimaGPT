@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -37,7 +38,7 @@ def test_every_endpoint_except_health_requires_token(
         for path, methods in paths.items()
         for method in methods
         if anonymous_client.request(
-            method.upper(), path.replace("{conversation_id}", str(uuid4()))
+            method.upper(), re.sub(r"\{\w+\}", str(uuid4()), path)
         ).status_code
         != 401
     }

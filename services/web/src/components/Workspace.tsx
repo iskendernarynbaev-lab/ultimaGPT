@@ -5,10 +5,13 @@ import {
   CONVERSATIONS_PAGE,
   createConversation,
   deleteConversation,
+  getConversation,
   listConversations,
 } from "../api/chat";
+import { CONFLUENCE_RETURN_PATH } from "../api/confluence";
 import { ApiError, toErrorKey } from "../api/errors";
 import type { Conversation, User } from "../api/types";
+import type { TextFile } from "../chat/files";
 import { ChatStore } from "../chat/store";
 import { toTitle } from "../chat/title";
 import { useTexts } from "../i18n/language";
@@ -17,6 +20,7 @@ import { Aurora } from "./Aurora";
 import { Chat } from "./Chat";
 import { Home } from "./Home";
 import { ModelsProvider } from "./ModelsProvider";
+import { Settings } from "./Settings";
 import { Sidebar } from "./Sidebar";
 
 interface Props {
@@ -33,6 +37,11 @@ export function Workspace({ user, onLogout }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
   const currentId = useMatch("/c/:id")?.params.id;
+  const settings = useMatch("/settings/:tab?");
+  const connecting = useMatch(CONFLUENCE_RETURN_PATH) !== null;
+  const inSettings = settings !== null || connecting;
+  // Растёт, когда диалог удалили в боковом списке: настройки перечитают своё.
+  const [removals, setRemovals] = useState(0);
 
   const loadMore = useCallback(async (offset: number) => {
     try {
@@ -54,17 +63,32 @@ export function Workspace({ user, onLogout }: Props) {
     return () => store.dispose();
   }, [loadMore, store]);
 
-  const current = conversations.find((item) => item.id === currentId);
-  useEffect(() => {
-    document.title = current ? `${current.title} – ultimaGPT` : "ultimaGPT";
-  }, [current]);
+  const [older, setOlder] = useState<Conversation | null>(null);
+  const listed = conversations.find((item) => item.id === currentId);
+  const current = listed ?? (older?.id === currentId ? older : undefined);
 
-  async function start(content: string, model: string): Promise<void> {
+  // Старый диалог, открытый по ссылке: в загруженной части списка его нет.
+  const missingId = hasMore && !listed ? currentId : undefined;
+  useEffect(() => {
+    if (!missingId) return;
+    // Без названия диалог всё равно откроется, а об ошибке сообщит сам чат.
+    getConversation(missingId).then(setOlder, () => {});
+  }, [missingId]);
+  useEffect(() => {
+    const page = inSettings ? t.settings.title : current?.title;
+    document.title = page ? `${page} – ultimaGPT` : "ultimaGPT";
+  }, [current, inSettings, t]);
+
+  async function start(
+    content: string,
+    model: string,
+    files: TextFile[],
+  ): Promise<void> {
     const conversation = await createConversation(toTitle(content));
     setConversations((known) => [conversation, ...known]);
     store.addEmpty(conversation.id);
     void navigate(`/c/${conversation.id}`);
-    void store.send(conversation.id, content, model);
+    void store.send(conversation.id, content, model, files);
   }
 
   async function remove(id: string): Promise<void> {
@@ -82,6 +106,16 @@ export function Workspace({ user, onLogout }: Props) {
     setConversations((known) => known.filter((item) => item.id !== id));
     if (id === currentId) void navigate("/");
     store.remove(id);
+    setRemovals((count) => count + 1);
+  }
+
+  /** Диалоги уже удалены на странице настроек, при null – все. */
+  function forget(ids: string[] | null) {
+    const gone = new Set(ids ?? conversations.map(({ id }) => id));
+    for (const id of gone) store.remove(id);
+    const left = conversations.filter(({ id }) => !gone.has(id));
+    setConversations(left);
+    void loadMore(left.length);
   }
 
   return (
@@ -99,7 +133,7 @@ export function Workspace({ user, onLogout }: Props) {
         onLogout={onLogout}
       />
       <main className="panel">
-        <Aurora dimmed={currentId !== undefined} />
+        <Aurora dimmed={currentId !== undefined || inSettings} />
         <button
           type="button"
           className="icon-button menu-button"
@@ -115,6 +149,12 @@ export function Workspace({ user, onLogout }: Props) {
               id={currentId}
               title={current?.title}
               store={store}
+            />
+          ) : inSettings ? (
+            <Settings
+              key={removals}
+              tab={connecting ? "sources" : settings?.params.tab}
+              onConversationsRemoved={forget}
             />
           ) : (
             <Home onStart={start} />

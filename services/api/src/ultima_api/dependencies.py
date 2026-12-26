@@ -7,10 +7,15 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ultima_api.exceptions import InvalidTokenError
+from ultima_api.repositories.attachment import AttachmentRepository
 from ultima_api.repositories.conversation import ConversationRepository
 from ultima_api.security.tokens import AccessTokenVerifier
+from ultima_api.services.attachment import AttachmentService
 from ultima_api.services.chat import ChatService
 from ultima_api.services.conversation import ConversationService
+from ultima_api.services.file_cleanup import FileCleanup
+from ultima_api.services.usage import UsageService
+from ultima_api.storage import FileStorage
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
@@ -25,13 +30,50 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 
-def get_conversation_service(session: SessionDep) -> ConversationService:
-    return ConversationService(session, ConversationRepository(session))
+def get_file_storage(request: Request) -> FileStorage:
+    return request.app.state.file_storage
+
+
+FileStorageDep = Annotated[FileStorage, Depends(get_file_storage)]
+
+
+def get_file_cleanup(request: Request) -> FileCleanup:
+    return request.app.state.file_cleanup
+
+
+FileCleanupDep = Annotated[FileCleanup, Depends(get_file_cleanup)]
+
+
+def get_conversation_service(
+    session: SessionDep, cleanup: FileCleanupDep
+) -> ConversationService:
+    return ConversationService(
+        session,
+        ConversationRepository(session),
+        AttachmentRepository(session),
+        cleanup,
+    )
 
 
 ConversationServiceDep = Annotated[
     ConversationService, Depends(get_conversation_service)
 ]
+
+
+def get_attachment_service(
+    session: SessionDep, storage: FileStorageDep, cleanup: FileCleanupDep
+) -> AttachmentService:
+    return AttachmentService(session, AttachmentRepository(session), storage, cleanup)
+
+
+AttachmentServiceDep = Annotated[AttachmentService, Depends(get_attachment_service)]
+
+
+def get_usage_service(session: SessionDep) -> UsageService:
+    return UsageService(session)
+
+
+UsageServiceDep = Annotated[UsageService, Depends(get_usage_service)]
 
 # auto_error=False: ответ об ошибке формируем сами, одинаково для всех случаев.
 bearer = HTTPBearer(auto_error=False)

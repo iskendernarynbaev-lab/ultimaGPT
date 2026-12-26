@@ -1,3 +1,10 @@
+const rules = new Intl.PluralRules("ru");
+
+function plural(count: number, one: string, few: string, many: string) {
+  const form = rules.select(count);
+  return form === "one" ? one : form === "few" ? few : many;
+}
+
 export const ru = {
   language: "Язык интерфейса",
   retry: "Повторить",
@@ -34,6 +41,8 @@ export const ru = {
     refresh: "Обновить список",
     more: "Показать ещё",
     logout: "Выйти",
+    language: "Язык",
+    account: (email: string) => `Аккаунт ${email}`,
   },
   home: {
     title: "Что будем писать?",
@@ -64,6 +73,78 @@ export const ru = {
     send: "Отправить",
     stop: "Остановить ответ",
   },
+  files: {
+    title: "Файлы",
+    attach: "Прикрепить файл",
+    hint: "Прикрепить текстовые файлы, вместе до 1 МБ",
+    remove: (name: string) => `Убрать файл ${name}`,
+    download: (name: string) => `Скачать ${name}`,
+    downloadFailed: (name: string) => `Не удалось скачать ${name}.`,
+    deleted: "удалён",
+    close: "Закрыть",
+    size: (bytes: number): string =>
+      bytes < 1024 * 1024
+        ? `${Math.max(1, Math.round(bytes / 1024))} КБ`
+        : `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} МБ`,
+    problems: {
+      tooLarge: (name: string) =>
+        `${name} не прикреплён: файлы вместе могут занимать до 1 МБ.`,
+      tooMany: (name: string) =>
+        `${name} не прикреплён: к сообщению можно добавить до 10 файлов.`,
+      notText: (name: string) =>
+        `${name} не прикреплён: это не текст в кодировке UTF-8.`,
+      empty: (name: string) => `${name} не прикреплён: файл пустой.`,
+    },
+  },
+  settings: {
+    title: "Настройки",
+    conversations: "Диалоги",
+    files: "Файлы",
+    sources: "Источники",
+    noFiles: "Здесь появятся файлы, которые ты приложишь к сообщениям.",
+    selectAll: "Выбрать всё показанное",
+    select: (name: string) => `Выбрать «${name}»`,
+    remove: (name: string) => `Удалить «${name}»`,
+    removeSelected: (count: number) => `Удалить выбранные: ${count}`,
+    removeAll: "Удалить все",
+    countConversations: (count: number) =>
+      `${count} ${plural(count, "диалог", "диалога", "диалогов")}`,
+    countFiles: (count: number) =>
+      `${count} ${plural(count, "файл", "файла", "файлов")}`,
+    confirm: {
+      title: "Удалить навсегда?",
+      one: (name: string) => `Удалить «${name}»?`,
+      conversations: (count: number, files: number): string => {
+        const what = `${count} ${plural(count, "диалог", "диалога", "диалогов")}`;
+        const attached = `${files} ${plural(files, "файл", "файла", "файлов")}`;
+        return `Будет удалено: ${files ? `${what} и ${attached}` : what}. Вернуть их не получится.`;
+      },
+      files: (count: number) =>
+        `Будет удалено: ${count} ${plural(count, "файл", "файла", "файлов")}. Сообщения останутся, но агент больше не увидит содержимое.`,
+      submit: "Удалить",
+      pending: "Удаляю…",
+      cancel: "Отмена",
+    },
+  },
+  sources: {
+    lead: "Подключи свой Confluence и выбери разделы, в которых агент сможет искать.",
+    connect: "Подключить",
+    reconnect: "Подключить заново",
+    disconnect: "Отключить",
+    disconnectTitle: "Отключить Confluence?",
+    disconnectText:
+      "Доступ и выбор разделов будут удалены. Сами страницы в Confluence останутся.",
+    notConfigured:
+      "Подключение не настроено на сервере. Как это сделать, написано в README.",
+    loading: "Загружаю разделы…",
+    noSpaces: "В этом Confluence нет доступных тебе разделов.",
+    choose: "Отметь разделы, которые можно использовать:",
+    personal: "Личный раздел",
+    save: "Сохранить",
+    saving: "Сохраняю…",
+    saved: "Сохранено",
+    soon: "Агент пока не ищет в этих разделах: поиск появится следующим шагом.",
+  },
   chat: {
     untitled: "Диалог",
     placeholder: "Напиши сообщение",
@@ -88,6 +169,8 @@ export const ru = {
     gone: "Модель, которая вела этот диалог, больше недоступна. Выбери другую.",
     tooLong: (name: string) =>
       `Диалог длинный: ${name} может не увидеть его начало.`,
+    tooLarge: (name: string) =>
+      `Сообщение большое: ${name} может увидеть его не целиком.`,
     loadFailed: "Не удалось загрузить список моделей.",
   },
   /** Ключи – провайдеры, к которым подключают свой ключ. */
@@ -147,8 +230,10 @@ export const ru = {
   errors: {
     signedOut: "Сессия закончилась, войди заново.",
     notFound: "Диалог не найден: возможно, его удалили.",
+    fileNotFound: "Файл не найден: возможно, его удалили.",
     busy: "Агент ещё отвечает на прошлое сообщение. Подожди немного.",
-    rejected: "Сообщение не принято: оно пустое или слишком длинное.",
+    rejected:
+      "Сообщение не принято: оно пустое, слишком длинное или с неподходящим файлом.",
     unavailable: "Сервис временно недоступен. Попробуй ещё раз.",
     offline: "Нет связи с сервером. Проверь, что сервисы запущены.",
     wrongCredentials: "Неверный email или пароль.",
@@ -164,6 +249,15 @@ export const ru = {
       "Ключ не подошёл. Проверь, что он скопирован целиком и не отозван.",
     providerUnavailable:
       "Не удалось проверить ключ: провайдер не отвечает. Попробуй позже.",
+    confluenceInterrupted:
+      "Подключение прервалось. Нажми «Подключить» ещё раз.",
+    confluenceUnavailable:
+      "Не получилось связаться с Atlassian. Попробуй немного позже.",
+    confluenceNoSites:
+      "У этого аккаунта Atlassian нет сайта с Confluence. Выбери другой.",
+    confluenceExpired: "Доступ к Confluence закончился.",
+    confluenceSpaceGone:
+      "Один из разделов больше недоступен. Обнови список и выбери снова.",
     accountDisabled: "Этот аккаунт отключён.",
   },
 };

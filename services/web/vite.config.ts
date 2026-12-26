@@ -19,6 +19,10 @@ export default defineConfig({
         target: "http://127.0.0.1:8002",
         rewrite: withoutPrefix,
       },
+      "^/api/sources(/|$)": {
+        target: "http://127.0.0.1:8003",
+        rewrite: withoutPrefix,
+      },
       "/api/": { target: "http://127.0.0.1:8000", rewrite: withoutPrefix },
     },
   },

@@ -1,7 +1,8 @@
 import { listMessages, MESSAGES_PAGE, sendMessage } from "../api/chat";
 import { ApiError, toErrorKey } from "../api/errors";
-import type { Message } from "../api/types";
+import type { Attachment, Message } from "../api/types";
 import type { ErrorKey } from "../i18n/ru";
+import type { TextFile } from "./files";
 import { applyEvent } from "./reply";
 
 const RENDER_INTERVAL_MS = 40;
@@ -89,23 +90,49 @@ export class ChatStore {
   }
 
   /** Вернуть false, если сервер не принял сообщение: текст нужно вернуть в поле. */
-  async send(id: string, content: string, model: string): Promise<boolean> {
+  async send(
+    id: string,
+    content: string,
+    model: string,
+    files: TextFile[] = [],
+  ): Promise<boolean> {
     if (this.streams.has(id)) return false;
     const controller = new AbortController();
     this.streams.set(id, controller);
     let answer: Message = { ...draft("assistant", ""), model };
     let accepted = false;
+    // Содержимое файлов на экране не нужно, в памяти его не держим.
+    const attachments = files.map(({ id, name, size }) => ({
+      id,
+      name,
+      size,
+      deleted: false,
+    }));
+    // running, пока сервер не сообщит, под какими id сохранил файлы.
+    const question: Message = {
+      ...draft("user", content),
+      status: "running",
+      attachments,
+    };
     this.update(id, {
       streaming: true,
       error: null,
       load: "ready",
-      messages: [...this.get(id).messages, draft("user", content), answer],
+      messages: [...this.get(id).messages, question, answer],
     });
 
     try {
-      const events = this.sendWhenFree(id, content, model, controller.signal);
+      const events = this.sendWhenFree(
+        id,
+        content,
+        model,
+        files,
+        controller.signal,
+      );
       for await (const event of events) {
         accepted = true;
+        if (event.type === "reply_started")
+          this.confirmQuestion(id, question.id, event.attachments);
         answer = applyEvent(answer, event);
         this.replaceLast(id, answer);
       }
@@ -151,11 +178,12 @@ export class ChatStore {
     id: string,
     content: string,
     model: string,
+    files: TextFile[],
     signal: AbortSignal,
   ) {
     for (let attempt = 0; ; attempt++) {
       try {
-        yield* sendMessage(id, content, model, signal);
+        yield* sendMessage(id, content, model, files, signal);
         return;
       } catch (error) {
         const busy = error instanceof ApiError && error.status === 409;
@@ -174,6 +202,20 @@ export class ChatStore {
       if (this.chats.has(id)) void this.open(id);
     }, POLL_INTERVAL_MS);
     this.polls.set(id, timer);
+  }
+
+  private confirmQuestion(
+    id: string,
+    messageId: string,
+    attachments: Attachment[],
+  ): void {
+    if (!this.chats.has(id)) return;
+    const messages = this.get(id).messages.map((message) =>
+      message.id === messageId
+        ? { ...message, attachments, status: "completed" as const }
+        : message,
+    );
+    this.update(id, { messages });
   }
 
   private replaceLast(id: string, message: Message): void {
@@ -203,6 +245,7 @@ function draft(role: Message["role"], content: string): Message {
     role,
     status: role === "user" ? "completed" : "running",
     content,
+    attachments: [],
     model: null,
     tool_calls: [],
     stop_reason: null,

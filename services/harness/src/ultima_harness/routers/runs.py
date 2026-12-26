@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
+from ultima_harness.agent.prompts import Attachment, to_prompt
 from ultima_harness.dependencies import (
     AgentRunnerDep,
     CatalogDep,
@@ -57,5 +58,6 @@ async def create_run(
 
 def _to_model_message(message: ChatMessage) -> Message:
     if message.role == "user":
-        return UserMessage(message.content)
+        files = [Attachment(file.name, file.content) for file in message.attachments]
+        return UserMessage(to_prompt(message.content, files))
     return AssistantMessage(message.content)

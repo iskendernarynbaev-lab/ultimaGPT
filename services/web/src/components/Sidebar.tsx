@@ -1,10 +1,10 @@
-import { LogOut, Plus, Search, Trash2, X } from "lucide-react";
+import { Plus, Search, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { Conversation, User } from "../api/types";
 import { useTexts } from "../i18n/language";
 import type { ErrorKey } from "../i18n/ru";
-import { LanguageSwitch } from "./LanguageSwitch";
+import { AccountMenu } from "./AccountMenu";
 import { Logo } from "./Logo";
 
 interface Props {
@@ -43,7 +43,6 @@ export function Sidebar(props: Props) {
       <aside className={props.open ? "sidebar sidebar-open" : "sidebar"}>
         <div className="sidebar-top">
           <Logo />
-          <LanguageSwitch />
           <button
             type="button"
             className="icon-button sidebar-close"
@@ -134,23 +133,11 @@ export function Sidebar(props: Props) {
             </button>
           )}
         </nav>
-        <div className="account">
-          <span className="avatar" aria-hidden>
-            {user.email[0]?.toUpperCase()}
-          </span>
-          <span className="account-email" title={user.email}>
-            {user.email}
-          </span>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t.sidebar.logout}
-            title={t.sidebar.logout}
-            onClick={props.onLogout}
-          >
-            <LogOut size={16} />
-          </button>
-        </div>
+        <AccountMenu
+          email={user.email}
+          onNavigate={onClose}
+          onLogout={props.onLogout}
+        />
       </aside>
     </>
   );

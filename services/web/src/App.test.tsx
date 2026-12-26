@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { prepareGoogleSignIn } from "./api/google";
+import type { Attachment } from "./api/types";
 import { setLanguage } from "./i18n/language";
 import {
   fakeDialogs,
@@ -65,7 +66,12 @@ test("user signs in, asks a question and sees the reply", async () => {
     "POST /api/conversations": () => Response.json(CREATED, { status: 201 }),
     "POST /api/conversations/c1/messages": () =>
       stream([
-        { type: "reply_started", user_message_id: "1", message_id: "2" },
+        {
+          type: "reply_started",
+          user_message_id: "1",
+          message_id: "2",
+          attachments: [],
+        },
         {
           type: "text_delta",
           text: "**Здравствуй**<img src=x onerror=alert(1)>",
@@ -85,7 +91,11 @@ test("user signs in, asks a question and sees the reply", async () => {
   expect(reply.tagName).toBe("STRONG");
   expect(document.querySelector("img")).toBeNull();
   const sent = requests.find(({ url }) => url.endsWith("/messages"));
-  expect(await sent?.json()).toEqual({ content: "Привет", model: "qwen" });
+  expect(await sent?.json()).toEqual({
+    content: "Привет",
+    model: "qwen",
+    attachments: [],
+  });
 });
 
 test("wrong password is explained", async () => {
@@ -188,7 +198,9 @@ test("return from google signs the user in once", async () => {
     </StrictMode>,
   );
 
-  expect(await screen.findByText(USER.email)).toBeTruthy();
+  expect(
+    await screen.findByRole("button", { name: `Аккаунт ${USER.email}` }),
+  ).toBeTruthy();
   const exchanges = requests.filter(({ method }) => method === "POST");
   expect(exchanges).toHaveLength(1);
   expect(await exchanges[0]?.json()).toMatchObject({
@@ -219,7 +231,9 @@ test("existing account is linked after its password is entered", async () => {
 
   await user.type(await screen.findByLabelText("Пароль"), "my-password{Enter}");
 
-  expect(await screen.findByText(USER.email)).toBeTruthy();
+  expect(
+    await screen.findByRole("button", { name: `Аккаунт ${USER.email}` }),
+  ).toBeTruthy();
   const link = requests.find(({ url }) => url.endsWith("/link"));
   expect(await link?.json()).toEqual({
     link_token: "link",
@@ -342,6 +356,7 @@ function serveChat(...models: string[]) {
           role: "assistant",
           status: "completed",
           content: "x".repeat(1500),
+          attachments: [],
           model,
           tool_calls: [],
           stop_reason: "end_turn",
@@ -370,4 +385,159 @@ test("removed model is not replaced silently", async () => {
 
   expect(await screen.findByText(/больше недоступна/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Выбрать модель" })).toBeTruthy();
+});
+
+/** Открыть новый диалог на сервере, который принимает вопросы. */
+function serveQuestions(status = 200, attachments: Attachment[] = []) {
+  localStorage.setItem("ultima.refresh_token", "refresh-0");
+  return fakeServer({
+    ...SIGNED_IN,
+    "POST /api/auth/refresh": () => tokens("1"),
+    "GET /api/conversations/c1/messages": () => Response.json([]),
+    "GET /api/attachments/f1": () => new Response("x = 1"),
+    "GET /api/attachments/lost": () => new Response(null, { status: 404 }),
+    "POST /api/conversations/c1/messages": () =>
+      status === 200
+        ? stream([
+            {
+              type: "reply_started",
+              user_message_id: "1",
+              message_id: "2",
+              attachments,
+            },
+            { type: "run_finished", stop_reason: "end_turn" },
+          ])
+        : new Response(null, { status }),
+  });
+}
+
+test("attached file is sent with the question and shown in the chat", async () => {
+  const requests = serveQuestions();
+  const user = userEvent.setup();
+  open("/c/c1");
+
+  const file = new File(["x = 1"], "a.py");
+  await user.upload(
+    await screen.findByLabelText("Прикрепить файл", { selector: "input" }),
+    file,
+  );
+  await screen.findByRole("button", { name: "Убрать файл a.py" });
+  await user.type(screen.getByLabelText("Сообщение"), "Что тут?{Enter}");
+
+  // В поле файла больше нет, он уже в сообщении.
+  await vi.waitFor(() =>
+    expect(document.querySelector(".message-user")?.textContent).toContain(
+      "a.py",
+    ),
+  );
+  expect(screen.queryByRole("button", { name: /Убрать/ })).toBeNull();
+  const sent = requests.find(
+    ({ url, method }) => method === "POST" && url.endsWith("/messages"),
+  );
+  expect(await sent?.json()).toEqual({
+    content: "Что тут?",
+    model: "qwen",
+    attachments: [{ name: "a.py", content: "x = 1" }],
+  });
+});
+
+test("file returns to the field when the message is not accepted", async () => {
+  serveQuestions(422);
+  const user = userEvent.setup();
+  open("/c/c1");
+
+  const file = new File(["x = 1"], "a.py");
+  await user.upload(
+    await screen.findByLabelText("Прикрепить файл", { selector: "input" }),
+    file,
+  );
+  await user.type(screen.getByLabelText("Сообщение"), "Что тут?{Enter}");
+
+  await screen.findByRole("alert");
+  expect(screen.getByRole("button", { name: "Убрать файл a.py" })).toBeTruthy();
+});
+
+test.each([
+  ["photo.png", new Uint8Array([0x89, 0x50, 0xff]), /не текст/],
+  ["empty.txt", "", /пустой/],
+  ["big.log", "x".repeat(1024 * 1024 + 1), /до 1 МБ/],
+])(
+  "unsuitable file %s is refused with a reason",
+  async (name, data, reason) => {
+    serveQuestions();
+    const user = userEvent.setup();
+    open("/c/c1");
+
+    await user.upload(
+      await screen.findByLabelText("Прикрепить файл", { selector: "input" }),
+      new File([data], name),
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(reason);
+    expect(screen.queryByRole("button", { name: /Убрать/ })).toBeNull();
+  },
+);
+
+test("file larger than the model's memory gives a warning", async () => {
+  serveQuestions();
+  const user = userEvent.setup();
+  open("/c/c1");
+
+  await user.upload(
+    await screen.findByLabelText("Прикрепить файл", { selector: "input" }),
+    new File(["x".repeat(4000)], "a.txt"),
+  );
+
+  expect(await screen.findByText(/увидеть его не целиком/)).toBeTruthy();
+});
+
+const SAVED_FILE = { id: "f1", name: "a.py", size: 5, deleted: false };
+
+/** Отправить вопрос с файлом и сразу скачать этот файл. */
+async function sendAndDownload() {
+  const user = userEvent.setup();
+  open("/c/c1");
+  await user.upload(
+    await screen.findByLabelText("Прикрепить файл", { selector: "input" }),
+    new File(["x = 1"], "a.py"),
+  );
+  await screen.findByRole("button", { name: "Убрать файл a.py" });
+  await user.type(screen.getByLabelText("Сообщение"), "Что тут?{Enter}");
+  // Ищем каждый раз заново: с настоящим id файла кнопка создаётся другая.
+  const download = await vi.waitFor(() => {
+    const button = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Скачать a.py",
+    });
+    expect(button.disabled).toBe(false);
+    return button;
+  });
+  await user.click(download);
+}
+
+test("sent file can be downloaded right away under its own name", async () => {
+  const requests = serveQuestions(200, [SAVED_FILE]);
+  const saved: string[] = [];
+  URL.createObjectURL = () => "blob:file";
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(`${this.download} ${this.href}`);
+  });
+
+  await sendAndDownload();
+
+  await vi.waitFor(() => expect(saved).toEqual(["a.py blob:file"]));
+  // Токен в заголовке, а не в адресе.
+  const download = requests.find(({ url }) => url.endsWith("/attachments/f1"));
+  expect(download?.headers.get("Authorization")).toMatch(/^Bearer /);
+});
+
+test("failed download is explained", async () => {
+  serveQuestions(200, [{ ...SAVED_FILE, id: "lost" }]);
+
+  await sendAndDownload();
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Не удалось скачать a.py.",
+  );
 });

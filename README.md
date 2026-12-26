@@ -17,9 +17,15 @@ the current time. It cannot read or change your files yet. See the [roadmap](#ro
 ## Features
 
 - **Streaming chat.** Replies appear as they are generated, can be stopped, and keep going when you open another chat.
+- **File attachments.** Attach text files such as code, Markdown, CSV or logs, up to 1 MB per message. The model
+  sees them in every later question of the chat, and you can download them back at any time.
+- **Settings page.** Browse all your chats and files, open a file with syntax highlighting, and delete items one by one,
+  by selection or all at once.
 - **Several models.** Pick a model next to the send button. Each reply remembers which model wrote it.
 - **Bring your own key.** The Claude key is checked with Anthropic, stored encrypted and never shown in full again.
 - **Tool calls.** The model's actions are visible in the conversation, with their input and result.
+- **Confluence connection.** Each user connects their own Confluence Cloud and chooses spaces. This prepares for search:
+  the agent does not read these pages yet.
 - **Accounts.** Email and password or Google sign-in. Chats are visible only to their owner.
 - **English and Russian** interface.
 
@@ -31,7 +37,7 @@ the current time. It cannot read or change your files yet. See the [roadmap](#ro
 
 ## Architecture
 
-The browser talks to a single address. nginx serves the page and routes API requests to three services.
+The browser talks to a single address. nginx serves the page and routes API requests to four services.
 
 ```mermaid
 flowchart LR
@@ -39,11 +45,14 @@ flowchart LR
     web -->|"/api/auth, /api/users"| auth["auth<br/>accounts, tokens<br/>:8001"]
     web -->|"other /api"| api["api<br/>chats, messages<br/>:8000"]
     web -->|"/api/models, /api/keys"| harness["harness<br/>agent, models, keys<br/>:8002"]
+    web -->|"/api/sources"| rag["rag<br/>knowledge sources<br/>:8003"]
     api -->|"runs, SSE"| harness
+    rag --> confluence[Confluence Cloud]
     auth --> google[Google OAuth]
     harness --> ollama["Ollama<br/>(local)"]
     harness --> anthropic[Claude API]
-    auth & api & harness --> db[("PostgreSQL<br/>one schema per service")]
+    api --> s3[("SeaweedFS<br/>attached files, S3 API")]
+    auth & api & harness & rag --> db[("PostgreSQL<br/>one schema per service")]
 ```
 
 | Service | Responsibility | Database schema |
@@ -52,8 +61,14 @@ flowchart LR
 | [`api`](services/api) | Chats, message history, saving replies | `ultima_db` |
 | [`auth`](services/auth) | Users, sign-in, access and refresh tokens | `ultima_auth` |
 | [`harness`](services/harness) | Agent loop, tools, model catalog, users' provider keys | `ultima_harness` |
+| [`rag`](services/rag) | Confluence connections and selected spaces | `ultima_rag` |
 
 Services never import each other's code or read each other's tables. They communicate only over HTTP.
+
+Attached files live in S3-compatible storage, and PostgreSQL keeps only their names, sizes and owners. Locally it is
+[SeaweedFS](https://github.com/seaweedfs/seaweedfs), started by `make up`. Only `api` can reach it over the Docker
+network, and users download files through `api`, which checks the owner. Deleting is reliable: if the storage is down, `api` keeps the
+file in a queue and retries every minute.
 
 ### What happens when you send a message
 
@@ -64,7 +79,7 @@ sequenceDiagram
     participant H as harness
     participant M as Model
     B->>A: question + model id
-    A->>A: save the question, load the history
+    A->>A: save files to S3 and the question to PostgreSQL, load the history
     A->>H: POST /runs (history, user's token)
     H->>H: find the model, decrypt the user's key if needed
     loop until the model gives a final answer
@@ -100,7 +115,7 @@ loop does not change when a new one is added.
 ### Security
 
 - Passwords are hashed with Argon2id. Refresh tokens are single-use and stored only as hashes.
-- Access tokens are signed by `auth` with a private key. `api` and `harness` verify them with the public key,
+- Access tokens are signed by `auth` with a private key. `api`, `harness` and `rag` verify them with the public key,
   without calling `auth`.
 - Provider keys are encrypted with AES-256-GCM and bound to their owner. They go from the browser straight to
   `harness`, so `api` never sees them.
@@ -108,7 +123,7 @@ loop does not change when a new one is added.
 
 ## Tech stack
 
-**Backend:** Python 3.13, FastAPI, SQLAlchemy 2 (async), PostgreSQL 16+, Alembic, uv<br>
+**Backend:** Python 3.13, FastAPI, SQLAlchemy 2 (async), PostgreSQL 16+, SeaweedFS (S3), Alembic, uv<br>
 **Frontend:** React 19, TypeScript, Vite, nginx<br>
 **Quality:** Ruff, pyright (strict), pytest with Testcontainers, Biome, Vitest
 
@@ -140,8 +155,8 @@ Open <http://localhost:3000> and create an account.
 To use a PostgreSQL server you already have, put its settings in `.env` and skip `make db-up`.
 
 > [!IMPORTANT]
-> `make setup` creates `.secrets/harness_master.key`, which encrypts users' provider keys. If you lose it,
-> saved keys cannot be read and must be entered again. Neither `.secrets/` nor `.env` is committed to git.
+> `make setup` creates two master keys in `.secrets/`: `harness_master.key` encrypts users' provider keys and
+> `rag_master.key` encrypts Confluence tokens. If you lose them, keys must be entered and Confluence connected again. Neither `.secrets/` nor `.env` is committed to git.
 
 ### Models
 
@@ -163,14 +178,33 @@ The button stays hidden until this is configured.
    `http://localhost:3000/auth/google` and `http://127.0.0.1:3000/auth/google`.
 3. Put the values in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then run `make up`.
 
+### Confluence (optional)
+
+Works with Confluence Cloud. Register one app for the whole server; every user then connects their own account.
+
+1. In the [Atlassian developer console](https://developer.atlassian.com/console/myapps/), create an OAuth 2.0 integration.
+2. Under **Permissions**, add the Confluence API with the granular scopes `read:space:confluence` and
+   `read:page:confluence`.
+3. Under **Authorization**, set the callback URL to `http://localhost:3000/connect/confluence`, and always open
+   ultimaGPT at `localhost`, not `127.0.0.1`.
+4. Put the values from **Settings** in `.env` as `ATLASSIAN_CLIENT_ID` and `ATLASSIAN_CLIENT_SECRET`, then run
+   `make setup`, `make migrate` and `make up`.
+5. In ultimaGPT, open the account menu → Sources → Connect.
+
+A new app works only for its owner. To let other people connect, turn on sharing under **Distribution**.
+
+Atlassian cannot limit access to chosen spaces: the token can read everything the user can. It is stored encrypted,
+only `rag` can use it, and disconnecting deletes it.
+
 ## Development
 
-Run each service in its own terminal, with automatic reload:
+Run each service in its own terminal, with automatic reload. `api` also needs the file storage: `make storage-up`.
 
 ```bash
 make dev                   # api, port 8000
 make dev SERVICE=auth      # port 8001
 make dev SERVICE=harness   # port 8002
+make dev SERVICE=rag       # port 8003
 make dev-web               # port 3000
 ```
 
@@ -178,18 +212,19 @@ make dev-web               # port 3000
 |---|---|
 | `make check` | Linters, type checks and all tests (Docker must be running) |
 | `make format` | Format the code |
-| `make logs` / `make down` | Show logs / stop the services |
+| `make logs` / `make down` | Show logs / stop the services (files are kept) |
 | `make migration SERVICE=api NAME="..."` | Create a migration from model changes |
 | `make rollback SERVICE=api` | Undo the last migration; this can delete data |
 | `make create-admin EMAIL=...` | Create an administrator |
 
-`make help` lists everything. Interactive API docs are at `/docs` on ports 8000, 8001 and 8002.
+`make help` lists everything. Interactive API docs are at `/docs` on ports 8000 to 8003.
 
 ```
 services/
 ├── api/       chats and messages
 ├── auth/      accounts and tokens
 ├── harness/   agent, tools and model providers
+├── rag/       connected knowledge sources
 └── web/       browser interface
 compose.yaml   all services in Docker
 Dockerfile     one image recipe for the Python services

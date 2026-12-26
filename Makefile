@@ -1,27 +1,29 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup dev dev-web up down logs create-admin db-up db-down migrate rollback migration migration-status \
+.PHONY: help setup dev dev-web up down logs create-admin db-up db-down storage-up storage-down migrate rollback migration migration-status \
 	format lint typecheck test check
 
 HOST ?= 127.0.0.1
 # Сервисы, у которых есть база и миграции.
-SERVICES := api auth harness
+SERVICES := api auth harness rag
 SERVICE ?= api
 PORT_api := 8000
 PORT_auth := 8001
 PORT_harness := 8002
+PORT_rag := 8003
 PORT ?= $(PORT_$(SERVICE))
 STEPS ?= 1
 
 # Путь к сокету внутри Docker-хоста: без него тесты не стартуют в Colima.
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE ?= /var/run/docker.sock
 
-# От имени этого пользователя контейнеры auth и harness читают свои секретные ключи.
+# От имени этого пользователя контейнеры auth, harness и rag читают свои секретные ключи.
 export HOST_UID := $(shell id -u)
 
 NPM := npm --prefix services/web
 ALEMBIC := uv run --package ultima-$(SERVICE) alembic -c services/$(SERVICE)/alembic.ini
 AUTH_CLI := PYTHONPATH=services/auth/src uv run --package ultima-auth python -m ultima_auth.cli
 HARNESS_CLI := PYTHONPATH=services/harness/src uv run --package ultima-harness python -m ultima_harness.cli
+RAG_CLI := PYTHONPATH=services/rag/src uv run --package ultima-rag python -m ultima_rag.cli
 
 help: ## Показать список команд
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -30,23 +32,27 @@ setup: ## Установить зависимости, создать .env и с
 	uv sync --all-packages
 	$(NPM) ci
 	@test -f .env || cp .env.example .env
+	@# Настройки, появившиеся после создания .env. Заданные значения не меняются.
+	@added=$$(awk -F= 'NR == FNR { known[$$1]; next } /^[A-Z]/ && !($$1 in known)' .env .env.example); \
+		if [ -n "$$added" ]; then printf '\n%s\n' "$$added" >> .env; echo "Added to .env:"; echo "$$added" | cut -d= -f1; fi
 	@$(AUTH_CLI) generate-key
 	@$(HARNESS_CLI)
+	@$(RAG_CLI)
 
-dev: ## Запустить сервис с автоперезагрузкой (SERVICE=api|auth|harness, PORT=...)
+dev: ## Запустить сервис с автоперезагрузкой (SERVICE=api|auth|harness|rag, PORT=...)
 	uv run --package ultima-$(SERVICE) uvicorn --factory ultima_$(SERVICE).main:create_app --app-dir services/$(SERVICE)/src --reload --reload-dir services/$(SERVICE)/src --host $(HOST) --port $(PORT)
 
 dev-web: ## Запустить фронтенд с автообновлением (порт 3000)
 	$(NPM) run dev
 
 up: ## Собрать и запустить все сервисы в Docker (база берётся из .env)
-	docker compose up -d --build --wait api auth harness web
+	docker compose up -d --build --wait storage api auth harness rag web
 
-down: ## Остановить и удалить контейнеры сервисов
-	docker compose rm --stop --force api auth harness web
+down: ## Остановить и удалить контейнеры сервисов (файлы сохранятся)
+	docker compose rm --stop --force api auth harness rag web storage
 
 logs: ## Показывать логи всех сервисов
-	docker compose logs --follow --tail 50 api auth harness web
+	docker compose logs --follow --tail 50 api auth harness rag web storage
 
 create-admin: ## Создать администратора (EMAIL=...), пароль спросит сам
 	@test -n "$(EMAIL)" || { echo 'Expected EMAIL, e.g.: make create-admin EMAIL=me@example.com'; exit 1; }
@@ -57,6 +63,12 @@ db-up: ## Запустить Postgres и дождаться готовности
 
 db-down: ## Остановить Postgres (данные сохранятся)
 	docker compose stop postgres
+
+storage-up: ## Запустить только хранилище файлов, для make dev
+	docker compose up -d --wait storage
+
+storage-down: ## Остановить хранилище (файлы сохранятся)
+	docker compose stop storage
 
 migrate: ## Накатить все миграции всех сервисов
 	@for service in $(SERVICES); do \

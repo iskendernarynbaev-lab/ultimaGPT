@@ -8,6 +8,7 @@ COPY pyproject.toml uv.lock ./
 COPY services/api/pyproject.toml services/api/
 COPY services/auth/pyproject.toml services/auth/
 COPY services/harness/pyproject.toml services/harness/
+COPY services/rag/pyproject.toml services/rag/
 ARG SERVICE
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-workspace --package "ultima-${SERVICE:?}"

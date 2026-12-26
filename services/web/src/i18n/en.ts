@@ -1,5 +1,9 @@
 import type { Texts } from "./ru";
 
+function counted(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 export const en: Texts = {
   language: "Interface language",
   retry: "Try again",
@@ -36,6 +40,8 @@ export const en: Texts = {
     refresh: "Refresh list",
     more: "Show more",
     logout: "Log out",
+    language: "Language",
+    account: (email) => `Account ${email}`,
   },
   home: {
     title: "What are we building?",
@@ -56,6 +62,72 @@ export const en: Texts = {
     label: "Message",
     send: "Send",
     stop: "Stop the reply",
+  },
+  files: {
+    title: "Files",
+    attach: "Attach a file",
+    hint: "Attach text files, up to 1 MB in total",
+    remove: (name) => `Remove ${name}`,
+    download: (name) => `Download ${name}`,
+    downloadFailed: (name) => `Couldn't download ${name}.`,
+    deleted: "deleted",
+    close: "Close",
+    size: (bytes) =>
+      bytes < 1024 * 1024
+        ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+        : `${(bytes / 1024 / 1024).toFixed(1)} MB`,
+    problems: {
+      tooLarge: (name) =>
+        `${name} wasn't attached: files can take up to 1 MB in total.`,
+      tooMany: (name) =>
+        `${name} wasn't attached: a message can have up to 10 files.`,
+      notText: (name) => `${name} wasn't attached: it isn't UTF-8 text.`,
+      empty: (name) => `${name} wasn't attached: the file is empty.`,
+    },
+  },
+  settings: {
+    title: "Settings",
+    conversations: "Chats",
+    files: "Files",
+    sources: "Sources",
+    noFiles: "Files you attach to messages will appear here.",
+    selectAll: "Select everything shown",
+    select: (name) => `Select “${name}”`,
+    remove: (name) => `Delete “${name}”`,
+    removeSelected: (count) => `Delete selected: ${count}`,
+    removeAll: "Delete all",
+    countConversations: (count) => counted(count, "chat"),
+    countFiles: (count) => counted(count, "file"),
+    confirm: {
+      title: "Delete forever?",
+      one: (name) => `Delete “${name}”?`,
+      conversations: (count, files) =>
+        `This will delete ${counted(count, "chat")}${files ? ` and ${counted(files, "file")}` : ""}. You can't undo this.`,
+      files: (count) =>
+        `This will delete ${counted(count, "file")}. Your messages stay, but the agent will no longer see the contents.`,
+      submit: "Delete",
+      pending: "Deleting…",
+      cancel: "Cancel",
+    },
+  },
+  sources: {
+    lead: "Connect your Confluence and choose the spaces the agent may search.",
+    connect: "Connect",
+    reconnect: "Reconnect",
+    disconnect: "Disconnect",
+    disconnectTitle: "Disconnect Confluence?",
+    disconnectText:
+      "Your access and selected spaces will be deleted. The pages stay in Confluence.",
+    notConfigured:
+      "This server isn't set up for Confluence yet. See the README for instructions.",
+    loading: "Loading spaces…",
+    noSpaces: "There are no spaces you can see in this Confluence.",
+    choose: "Select the spaces that may be used:",
+    personal: "Personal space",
+    save: "Save",
+    saving: "Saving…",
+    saved: "Saved",
+    soon: "The agent doesn't search these spaces yet. Search is the next step.",
   },
   chat: {
     untitled: "Chat",
@@ -80,6 +152,7 @@ export const en: Texts = {
     needsKey: (name) => `${name} needs your key.`,
     gone: "The model used in this chat is no longer available. Choose another one.",
     tooLong: (name) => `This chat is long: ${name} may not see its beginning.`,
+    tooLarge: (name) => `This message is large: ${name} may not see all of it.`,
     loadFailed: "Couldn't load the list of models.",
   },
   providers: {
@@ -134,8 +207,10 @@ export const en: Texts = {
   errors: {
     signedOut: "Your session has ended. Log in again.",
     notFound: "Chat not found. It may have been deleted.",
+    fileNotFound: "File not found. It may have been deleted.",
     busy: "The agent is still answering your last message. Wait a moment.",
-    rejected: "Message not accepted: it's empty or too long.",
+    rejected:
+      "Message not accepted: it's empty, too long or has an unsuitable file.",
     unavailable: "The service is temporarily unavailable. Try again.",
     offline: "Can't reach the server. Check that the services are running.",
     wrongCredentials: "Incorrect email or password.",
@@ -151,6 +226,14 @@ export const en: Texts = {
       "This key didn't work. Check that it's copied in full and not revoked.",
     providerUnavailable:
       "Couldn't check the key: the provider isn't responding. Try later.",
+    confluenceInterrupted:
+      "The connection was interrupted. Click Connect again.",
+    confluenceUnavailable: "Couldn't reach Atlassian. Try again a bit later.",
+    confluenceNoSites:
+      "This Atlassian account has no Confluence site. Choose another one.",
+    confluenceExpired: "Access to Confluence has ended.",
+    confluenceSpaceGone:
+      "One of the spaces is no longer available. Refresh the list and choose again.",
     accountDisabled: "This account is disabled.",
   },
 };

@@ -47,6 +47,7 @@ def test_reply_is_streamed_and_saved(
         "type": "reply_started",
         "user_message_id": question["id"],
         "message_id": answer["id"],
+        "attachments": [],
     }
     assert (question["role"], question["content"]) == ("user", "Привет")
     assert (answer["role"], answer["content"]) == ("assistant", "Здравствуй")

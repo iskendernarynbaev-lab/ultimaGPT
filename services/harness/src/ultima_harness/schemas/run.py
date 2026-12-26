@@ -3,10 +3,17 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, Field, model_validator
 
 
+class ChatAttachment(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=255)]
+    content: Annotated[str, Field(min_length=1, max_length=1024 * 1024)]
+
+
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     # С запасом: ответ агента складывается из нескольких шагов модели.
     content: Annotated[str, Field(min_length=1, max_length=1_000_000)]
+    # Текстовые файлы, приложенные к вопросу.
+    attachments: Annotated[list[ChatAttachment], Field(max_length=10)] = []
 
 
 class RunRequest(BaseModel):
