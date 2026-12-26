@@ -54,7 +54,6 @@ export function needsKey(model: Model): boolean {
 }
 
 /** Оценка грубая, поэтому это повод предупредить, а не запретить. */
-export function mayNotFit(contents: string[], model: Model): boolean {
-  const length = contents.reduce((sum, content) => sum + content.length, 0);
+export function mayNotFit(length: number, model: Model): boolean {
   return length / CHARS_PER_TOKEN > model.context_window * SAFE_SHARE;
 }

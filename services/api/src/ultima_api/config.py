@@ -41,6 +41,23 @@ class AuthSettings(BaseSettings):
     jwt_public_key_file: Path = Path(".secrets/auth_jwt_public.pem")
 
 
+class StorageSettings(BaseSettings):
+    """Любой сервер с API S3. Локально его поднимает make up или make storage-up."""
+
+    model_config = SettingsConfigDict(env_prefix="S3_", env_file=".env", extra="ignore")
+
+    endpoint_url: str = "http://127.0.0.1:8333"
+    region: str = "us-east-1"
+    bucket: str = "ultima-files"
+    access_key: str
+    secret_key: SecretStr
+
+
+def load_storage_settings() -> StorageSettings:
+    # Pyright не знает, что значения полей приходят из окружения.
+    return StorageSettings()  # pyright: ignore[reportCallIssue]
+
+
 class ChatSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="API_", env_file=".env", env_ignore_empty=True, extra="ignore"

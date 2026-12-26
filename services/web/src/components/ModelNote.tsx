@@ -2,11 +2,12 @@ import { type ModelChoice, needsKey, useModels } from "../chat/models";
 import { useTexts } from "../i18n/language";
 
 interface Props extends ModelChoice {
-  tooLong: boolean;
+  /** Что может не поместиться в память модели: диалог или сам вопрос. */
+  overflow: "tooLong" | "tooLarge" | null;
 }
 
 /** Почему нельзя отправить сообщение или что учесть перед отправкой. */
-export function ModelNote({ model, choose, tooLong }: Props) {
+export function ModelNote({ model, choose, overflow }: Props) {
   const t = useTexts();
   const { catalog, error, reload, connect } = useModels();
 
@@ -36,7 +37,7 @@ export function ModelNote({ model, choose, tooLong }: Props) {
       </p>
     );
   }
-  return tooLong ? (
-    <p className="model-note">{t.models.tooLong(name)}</p>
+  return overflow ? (
+    <p className="model-note">{t.models[overflow](name)}</p>
   ) : null;
 }

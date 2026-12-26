@@ -1,5 +1,5 @@
 from collections.abc import AsyncGenerator, Sequence
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 import httpx2
 from pydantic import BaseModel, ValidationError
@@ -15,9 +15,15 @@ from ultima_api.harness.events import (
 TIMEOUT = httpx2.Timeout(5, read=60)
 
 
+class HistoryFile(TypedDict):
+    name: str
+    content: str
+
+
 class HistoryMessage(TypedDict):
     role: Literal["user", "assistant"]
     content: str
+    attachments: NotRequired[list[HistoryFile]]
 
 
 class _Refusal(BaseModel):

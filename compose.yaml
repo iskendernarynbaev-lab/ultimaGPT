@@ -21,8 +21,16 @@ services:
       AUTH_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public
       API_HARNESS_URL: http://harness:8002
       API_RUN_TIMEOUT_SECONDS: ${API_RUN_TIMEOUT_SECONDS:-}
+      S3_ENDPOINT_URL: http://storage:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run make setup}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?run make setup}
+      S3_BUCKET: &bucket ${S3_BUCKET:-ultima-files}
     secrets:
       - jwt_public
+    networks: [default, storage]
+    depends_on:
+      storage:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
 
@@ -67,10 +75,50 @@ services:
     ports:
       - "127.0.0.1:8002:8002"
 
+  rag:
+    build:
+      context: .
+      args:
+        SERVICE: rag
+    user: "${HOST_UID:-501}"
+    environment:
+      <<: *database
+      PORT: 8003
+      AUTH_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public
+      RAG_MASTER_KEY_FILE: /run/secrets/rag_master
+      ATLASSIAN_CLIENT_ID: ${ATLASSIAN_CLIENT_ID:-}
+      ATLASSIAN_CLIENT_SECRET: ${ATLASSIAN_CLIENT_SECRET:-}
+    secrets:
+      - jwt_public
+      - rag_master
+    ports:
+      - "127.0.0.1:8003:8003"
+
   web:
     build: services/web
     ports:
       - "127.0.0.1:3000:8080"
+
+  # Файлы пользователей: SeaweedFS с API S3.
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    command: mini -dir=/data
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run make setup}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run make setup}
+      S3_BUCKET: *bucket
+    # У служебных портов SeaweedFS нет пароля, поэтому в этой сети только api,
+    # а наружу открыт один порт S3.
+    networks: [storage]
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
   # Запускается только через make db-up. Не нужна, если Postgres уже установлен.
   postgres:
@@ -97,6 +145,12 @@ secrets:
     file: .secrets/auth_jwt_public.pem
   harness_master:
     file: .secrets/harness_master.key
+  rag_master:
+    file: .secrets/rag_master.key
+
+networks:
+  storage:
 
 volumes:
+  storage-data:
   postgres-data:

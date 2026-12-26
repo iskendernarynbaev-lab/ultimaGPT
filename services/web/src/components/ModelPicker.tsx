@@ -1,8 +1,8 @@
 import { Check, ChevronDown, KeyRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import type { Model } from "../api/types";
 import { type ModelChoice, needsKey, useModels } from "../chat/models";
 import { useTexts } from "../i18n/language";
+import { useMenu } from "./useMenu";
 
 interface Props extends ModelChoice {
   disabled: boolean;
@@ -11,33 +11,12 @@ interface Props extends ModelChoice {
 export function ModelPicker({ model: current, choose, disabled }: Props) {
   const t = useTexts();
   const { catalog, reload, connect } = useModels();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  const { open, setOpen, close, root, trigger } = useMenu<HTMLDivElement>();
 
   if (!catalog) return null;
 
   function pick(model: Model) {
-    setOpen(false);
-    trigger.current?.focus();
+    close();
     if (model.key && needsKey(model)) {
       // Выбираем, только если ключ подошёл: иначе остаётся прежняя модель.
       connect(model.key.provider, () => choose(model.id));

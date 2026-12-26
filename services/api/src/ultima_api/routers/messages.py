@@ -9,7 +9,7 @@ from ultima_api.dependencies import AccessTokenDep, ChatServiceDep, CurrentUserI
 from ultima_api.models import Message
 from ultima_api.schemas.error import ErrorResponse
 from ultima_api.schemas.message import MessageCreate, MessageResponse
-from ultima_api.services.chat import ReplyEvent
+from ultima_api.services.chat import Question, ReplyEvent, TextFile
 
 router = APIRouter(
     prefix="/conversations/{conversation_id}/messages",
@@ -30,12 +30,13 @@ async def open_reply(
     Завершение ответа тоже здесь: зависимость закрывается всегда, а генератор
     эндпоинта при отключении клиента FastAPI может бросить недочитанным.
     """
-    async with service.reply(
-        user_id,
-        conversation_id,
-        payload.content,
+    question = Question(
+        content=payload.content,
         model=payload.model,
-        access_token=access_token,
+        files=[TextFile(file.name, file.content) for file in payload.attachments],
+    )
+    async with service.reply(
+        user_id, conversation_id, question, access_token=access_token
     ) as events:
         yield events
 

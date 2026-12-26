@@ -1,4 +1,5 @@
 import { ApiError } from "./errors";
+import { randomToken, toBase64Url } from "./oauth";
 import { signIn } from "./session";
 
 /** Страница, на которую возвращает Google. Её адрес указан в настройках Google. */
@@ -103,15 +104,4 @@ function readLinkToken(body: unknown): string | null {
   if (typeof body !== "object" || body === null) return null;
   const token = "link_token" in body ? body.link_token : null;
   return typeof token === "string" ? token : null;
-}
-
-function randomToken(): string {
-  return toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-function toBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
 }

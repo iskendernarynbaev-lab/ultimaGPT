@@ -6,7 +6,12 @@ from fastapi import APIRouter, Query, status
 
 from ultima_api.dependencies import ConversationServiceDep, CurrentUserIdDep
 from ultima_api.models import Conversation
-from ultima_api.schemas.conversation import ConversationCreate, ConversationResponse
+from ultima_api.schemas.conversation import (
+    ConversationCreate,
+    ConversationListItem,
+    ConversationResponse,
+)
+from ultima_api.schemas.deletion import DeletionRequest, DeletionResponse
 from ultima_api.schemas.error import ErrorResponse
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
@@ -23,7 +28,7 @@ async def create_conversation(
     return await service.create(user_id, payload.title)
 
 
-@router.get("", response_model=list[ConversationResponse])
+@router.get("", response_model=list[ConversationListItem])
 async def list_conversations(
     user_id: CurrentUserIdDep,
     service: ConversationServiceDep,
@@ -31,6 +36,22 @@ async def list_conversations(
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> Sequence[Conversation]:
     return await service.list_recent(user_id, limit=limit, offset=offset)
+
+
+@router.delete("")
+async def delete_all_conversations(
+    user_id: CurrentUserIdDep, service: ConversationServiceDep
+) -> DeletionResponse:
+    """Удалить все диалоги пользователя вместе с файлами."""
+    return DeletionResponse(deleted=await service.delete_many(user_id, None))
+
+
+# POST: у DELETE тело запроса не предусмотрено, прокси может его отбросить.
+@router.post("/delete")
+async def delete_conversations(
+    payload: DeletionRequest, user_id: CurrentUserIdDep, service: ConversationServiceDep
+) -> DeletionResponse:
+    return DeletionResponse(deleted=await service.delete_many(user_id, payload.ids))
 
 
 @router.get(

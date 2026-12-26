@@ -10,18 +10,20 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    SmallInteger,
     String,
     Text,
     func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ultima_api.db.base import Base
 from ultima_api.models.conversation import Conversation
 
 MODEL_MAX_LENGTH = 50
+FILE_NAME_MAX_LENGTH = 255
 
 
 class MessageRole(StrEnum):
@@ -78,6 +80,10 @@ class Message(Base):
     content: Mapped[str] = mapped_column(Text)
     # Кто ответил. Пусто у вопросов и у ответов, сохранённых до выбора моделей.
     model: Mapped[str | None] = mapped_column(String(MODEL_MAX_LENGTH))
+    # lazy="raise": файлы запрашивает репозиторий, а не случайное обращение к полю.
+    attachments: Mapped[list["Attachment"]] = relationship(
+        order_by="Attachment.position", lazy="raise"
+    )
     # Вызовы инструментов с результатами, в порядке запуска.
     tool_calls: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, server_default=text("'[]'::jsonb")
@@ -91,3 +97,24 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class Attachment(Base):
+    """Описание файла, приложенного к вопросу. Содержимое – в FileStorage под этим id."""
+
+    __tablename__ = "attachments"
+    __table_args__ = (Index(None, "message_id", "position", unique=True),)
+
+    # Без значения по умолчанию: файл сохраняют под этим id раньше, чем строку.
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    message_id: Mapped[UUID] = mapped_column(ForeignKey(Message.id, ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(SmallInteger)
+    name: Mapped[str] = mapped_column(String(FILE_NAME_MAX_LENGTH))
+    # В байтах, чтобы показывать размер, не обращаясь к хранилищу.
+    size: Mapped[int]
+    # Содержимое удалено, а описание осталось: по нему понятно, о чём был вопрос.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def deleted(self) -> bool:
+        return self.deleted_at is not None

@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { Message } from "../api/types";
+import { type TextFile, totalSize } from "../chat/files";
 import { useModels } from "../chat/models";
 import type { ChatStore } from "../chat/store";
 import { useTexts } from "../i18n/language";
@@ -25,6 +26,7 @@ export function Chat({ id, title, store }: Props) {
   const chat = useSyncExternalStore(store.subscribe, () => store.get(id));
   const { catalog } = useModels();
   const [draft, setDraft] = useState("");
+  const [files, setFiles] = useState<TextFile[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const heightBefore = useRef<number | null>(null);
@@ -46,12 +48,15 @@ export function Chat({ id, title, store }: Props) {
     }
   }, [chat.messages]);
 
-  async function send(content: string, model: string) {
+  async function send(content: string, model: string, attached: TextFile[]) {
     atBottom.current = true;
     setDraft("");
-    const accepted = await store.send(id, content, model);
+    setFiles([]);
+    const accepted = await store.send(id, content, model, attached);
     // Не затираем то, что успели написать за это время.
-    if (!accepted) setDraft((current) => current || content);
+    if (accepted) return;
+    setDraft((current) => current || content);
+    setFiles((current) => (current.length ? current : attached));
   }
 
   async function loadEarlier() {
@@ -121,10 +126,18 @@ export function Chat({ id, title, store }: Props) {
           variant="chat"
           value={draft}
           onChange={setDraft}
+          files={files}
+          onFilesChange={setFiles}
           onSend={send}
           onStop={chat.streaming ? () => store.stop(id) : undefined}
           usedModel={chat.messages.findLast(({ model }) => model)?.model}
-          history={chat.messages.map((message) => message.content)}
+          historyLength={chat.messages.reduce(
+            (sum, { content, attachments }) =>
+              sum +
+              content.length +
+              totalSize(attachments.filter(({ deleted }) => !deleted)),
+            0,
+          )}
           disabled={chat.load !== "ready" || answering}
           placeholder={t.chat.placeholder}
         />

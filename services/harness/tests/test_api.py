@@ -45,6 +45,18 @@ def test_run_is_streamed_as_server_sent_events(
     assert providers.local_requests == 1
 
 
+def test_attached_files_are_accepted(
+    client: TestClient, providers: FakeProviders
+) -> None:
+    attachment = {"name": "a.py", "content": "x" * 1024 * 1024}
+    message = {"role": "user", "content": "Что тут?", "attachments": [attachment]}
+
+    response = client.post("/runs", json={**RUN, "messages": [message]})
+
+    assert response.status_code == 200
+    assert providers.local_requests == 1
+
+
 def test_unknown_model_is_rejected_before_stream(client: TestClient) -> None:
     response = client.post("/runs", json={**RUN, "model": "missing"})
 

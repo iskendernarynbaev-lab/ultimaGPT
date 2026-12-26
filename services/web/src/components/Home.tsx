@@ -1,24 +1,26 @@
 import { useState } from "react";
 import { toErrorKey } from "../api/errors";
+import type { TextFile } from "../chat/files";
 import { useTexts } from "../i18n/language";
 import type { ErrorKey } from "../i18n/ru";
 import { Composer } from "./Composer";
 
 interface Props {
-  onStart: (content: string, model: string) => Promise<void>;
+  onStart: (content: string, model: string, files: TextFile[]) => Promise<void>;
 }
 
 export function Home({ onStart }: Props) {
   const t = useTexts();
   const [draft, setDraft] = useState("");
+  const [files, setFiles] = useState<TextFile[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
 
-  async function start(content: string, model: string) {
+  async function start(content: string, model: string, attached: TextFile[]) {
     setPending(true);
     setError(null);
     try {
-      await onStart(content, model);
+      await onStart(content, model, attached);
     } catch (failure) {
       setError(toErrorKey(failure));
       setPending(false);
@@ -33,6 +35,8 @@ export function Home({ onStart }: Props) {
         variant="hero"
         value={draft}
         onChange={setDraft}
+        files={files}
+        onFilesChange={setFiles}
         onSend={start}
         disabled={pending}
         placeholder={t.home.placeholder}

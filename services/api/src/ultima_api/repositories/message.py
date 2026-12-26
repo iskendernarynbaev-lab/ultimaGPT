@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from ultima_api.models import Message, MessageStatus
 
@@ -31,6 +32,7 @@ class MessageRepository:
             .where(Message.conversation_id == conversation_id)
             .order_by(Message.position.desc())
             .limit(limit)
+            .options(selectinload(Message.attachments))
         )
         if before is not None:
             query = query.where(Message.position < before)

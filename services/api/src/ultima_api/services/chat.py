@@ -5,13 +5,18 @@ from contextlib import aclosing, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any, Literal, cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import anyio
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from ultima_api.exceptions import ConversationNotFoundError, ReplyInProgressError
+from ultima_api.exceptions import (
+    ConversationNotFoundError,
+    ReplyInProgressError,
+    StorageUnavailableError,
+    StoredFileMissingError,
+)
 from ultima_api.harness.client import HarnessClient, HarnessError, HistoryMessage
 from ultima_api.harness.events import (
     HarnessEvent,
@@ -22,9 +27,11 @@ from ultima_api.harness.events import (
     ToolStarted,
     Usage,
 )
-from ultima_api.models import Message, MessageRole, MessageStatus
+from ultima_api.models import Attachment, Message, MessageRole, MessageStatus
 from ultima_api.repositories.conversation import ConversationRepository
 from ultima_api.repositories.message import MessageRepository
+from ultima_api.schemas.message import AttachmentResponse
+from ultima_api.storage import FileStorage
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +40,9 @@ HISTORY_LIMIT = 200
 SAVE_TIMEOUT_SECONDS = 10
 # Запас сверх лимита запуска, после которого ответ точно никто не пишет.
 ABANDONED_MARGIN = timedelta(minutes=1)
+PARALLEL_FILE_READS = 10
+LOST_FILE = "(The content of this file is no longer available.)"
+DELETED_FILE = "(The user has deleted this file, its content is not available.)"
 
 
 class ReplyStarted(BaseModel):
@@ -41,6 +51,20 @@ class ReplyStarted(BaseModel):
     type: Literal["reply_started"] = "reply_started"
     user_message_id: UUID
     message_id: UUID
+    attachments: list[AttachmentResponse]
+
+
+@dataclass(frozen=True, slots=True)
+class TextFile:
+    name: str
+    content: str
+
+
+@dataclass(frozen=True, slots=True)
+class Question:
+    content: str
+    model: str
+    files: Sequence[TextFile] = ()
 
 
 type ReplyEvent = ReplyStarted | HarnessEvent
@@ -52,7 +76,9 @@ class _Draft:
 
     started: ReplyStarted
     model: str
-    history: list[HistoryMessage]
+    messages: Sequence[Message]
+    # Содержимое только что приложенных файлов: перечитывать его незачем.
+    contents: dict[UUID, str]
     status: MessageStatus = MessageStatus.CANCELLED
     content: str = ""
     tool_calls: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
@@ -105,10 +131,12 @@ class ChatService:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         harness: HarnessClient,
+        storage: FileStorage,
         run_timeout: timedelta,
     ) -> None:
         self._session_factory = session_factory
         self._harness = harness
+        self._storage = storage
         self._run_timeout = run_timeout
         self._active_replies = 0
         self._idle = asyncio.Event()
@@ -138,9 +166,8 @@ class ChatService:
         self,
         user_id: UUID,
         conversation_id: UUID,
-        content: str,
+        question: Question,
         *,
-        model: str,
         access_token: str,
     ) -> AsyncGenerator[AsyncIterator[ReplyEvent]]:
         """Сохранить вопрос и отдать события ответа.
@@ -149,7 +176,7 @@ class ChatService:
         не до конца: клиент мог отключиться в любой момент.
         """
         with self._track_reply():
-            draft = await self._start(user_id, conversation_id, content, model)
+            draft = await self._start(user_id, conversation_id, question)
             try:
                 async with aclosing(self._events(draft, access_token)) as events:
                     yield events
@@ -171,7 +198,25 @@ class ChatService:
                 self._idle.set()
 
     async def _start(
-        self, user_id: UUID, conversation_id: UUID, content: str, model: str
+        self, user_id: UUID, conversation_id: UUID, question: Question
+    ) -> _Draft:
+        """Сначала файлы, потом строки в базе: описание без файла хуже, чем наоборот."""
+        files = {uuid4(): file for file in question.files}
+        try:
+            for file_id, file in files.items():
+                await self._storage.save(file_id, file.content.encode())
+            return await self._save_question(user_id, conversation_id, question, files)
+        except BaseException:
+            with anyio.move_on_after(SAVE_TIMEOUT_SECONDS, shield=True):
+                await self._storage.discard([*files])
+            raise
+
+    async def _save_question(
+        self,
+        user_id: UUID,
+        conversation_id: UUID,
+        question: Question,
+        files: dict[UUID, TextFile],
     ) -> _Draft:
         async with self._session_factory() as session:
             messages = MessageRepository(session)
@@ -187,27 +232,61 @@ class ChatService:
             if await messages.has_running(conversation_id):
                 raise ReplyInProgressError(conversation_id)
 
-            question = Message(
+            asked = Message(
                 conversation_id=conversation_id,
                 role=MessageRole.USER,
                 status=MessageStatus.COMPLETED,
-                content=content,
+                content=question.content,
+                attachments=[
+                    Attachment(
+                        id=file_id,
+                        position=position,
+                        name=file.name,
+                        size=len(file.content.encode()),
+                    )
+                    for position, (file_id, file) in enumerate(files.items())
+                ],
             )
-            await messages.add(question)
-            history = _to_history(
-                await messages.list_latest(conversation_id, limit=HISTORY_LIMIT)
-            )
+            await messages.add(asked)
+            history = await messages.list_latest(conversation_id, limit=HISTORY_LIMIT)
             answer = Message(
                 conversation_id=conversation_id,
                 role=MessageRole.ASSISTANT,
                 status=MessageStatus.RUNNING,
                 content="",
-                model=model,
+                model=question.model,
             )
             await messages.add(answer)
             await session.commit()
-        started = ReplyStarted(user_message_id=question.id, message_id=answer.id)
-        return _Draft(started, model, history)
+        started = ReplyStarted(
+            user_message_id=asked.id,
+            message_id=answer.id,
+            attachments=[
+                AttachmentResponse.model_validate(file) for file in asked.attachments
+            ],
+        )
+        contents = {file_id: file.content for file_id, file in files.items()}
+        return _Draft(started, question.model, history, contents)
+
+    async def _read_files(self, draft: _Draft) -> dict[UUID, str]:
+        """Содержимое всех файлов диалога по их id."""
+        limit = asyncio.Semaphore(PARALLEL_FILE_READS)
+
+        async def read(file_id: UUID) -> str:
+            async with limit:
+                try:
+                    return (await self._storage.read(file_id)).decode()
+                except StoredFileMissingError:
+                    # Диалог важнее: модель узнает, что файла нет, и скажет об этом.
+                    logger.exception("Attachment is lost")
+                    return LOST_FILE
+
+        files = [file for message in draft.messages for file in message.attachments]
+        deleted = {file.id: DELETED_FILE for file in files if file.deleted}
+        known = draft.contents | deleted
+        ids = [file.id for file in files if file.id not in known]
+        contents = await asyncio.gather(*map(read, ids))
+        return known | dict(zip(ids, contents, strict=True))
 
     async def _events(
         self, draft: _Draft, access_token: str
@@ -216,8 +295,10 @@ class ChatService:
         deadline = asyncio.get_running_loop().time() + self._run_timeout.total_seconds()
         final: RunFinished | RunFailed | None = None
         try:
+            async with asyncio.timeout_at(deadline):
+                history = _to_history(draft.messages, await self._read_files(draft))
             async with aclosing(
-                self._harness.run(draft.model, draft.history, access_token)
+                self._harness.run(draft.model, history, access_token)
             ) as events:
                 while final is None:
                     # Лимит на ожидание события, а не на весь цикл: внутри
@@ -229,7 +310,7 @@ class ChatService:
                         final = event
                     else:
                         yield event
-        except (HarnessError, TimeoutError):
+        except (HarnessError, StorageUnavailableError, TimeoutError):
             logger.exception("Reply %s failed", draft.started.message_id)
             final = RunFailed(
                 code="unavailable",
@@ -261,14 +342,25 @@ class ChatService:
             )
 
 
-def _to_history(messages: Sequence[Message]) -> list[HistoryMessage]:
+def _to_history(
+    messages: Sequence[Message], contents: dict[UUID, str]
+) -> list[HistoryMessage]:
     """История для модели: без пустых ответов и начиная с вопроса."""
     history: list[HistoryMessage] = []
     for message in messages:
         if not message.content.strip():
             continue
         if message.role == MessageRole.USER:
-            history.append({"role": "user", "content": message.content})
+            history.append(
+                {
+                    "role": "user",
+                    "content": message.content,
+                    "attachments": [
+                        {"name": file.name, "content": contents[file.id]}
+                        for file in message.attachments
+                    ],
+                }
+            )
         elif history:
             history.append({"role": "assistant", "content": message.content})
     return history

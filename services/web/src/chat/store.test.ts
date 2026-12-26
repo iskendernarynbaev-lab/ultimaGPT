@@ -9,6 +9,7 @@ const STARTED: ReplyEvent = {
   type: "reply_started",
   user_message_id: "m1",
   message_id: "m2",
+  attachments: [],
 };
 const FINISHED: ReplyEvent = { type: "run_finished", stop_reason: "end_turn" };
 const text = (value: string): ReplyEvent => ({
@@ -138,7 +139,11 @@ test("reply remembers its model and the reason of a failure", async () => {
   await store.send(ID, "Привет", "claude");
 
   const sent = requests.find(({ url }) => url.endsWith("/messages"));
-  expect(await sent?.json()).toEqual({ content: "Привет", model: "claude" });
+  expect(await sent?.json()).toEqual({
+    content: "Привет",
+    model: "claude",
+    attachments: [],
+  });
   expect(store.get(ID).messages[1]).toMatchObject({
     status: "failed",
     model: "claude",

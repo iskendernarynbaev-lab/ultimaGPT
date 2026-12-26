@@ -22,3 +22,7 @@ class ConversationResponse(BaseModel):
     id: UUID
     title: str
     created_at: datetime
+
+
+class ConversationListItem(ConversationResponse):
+    file_count: int

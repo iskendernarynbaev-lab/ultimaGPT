@@ -58,7 +58,7 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["services"]
 # Не зависеть от .pth в .venv: macOS может сделать его скрытым.
-pythonpath = ["services/api/src", "services/auth/src", "services/harness/src", "services/api/tests", "services/auth/tests", "services/harness/tests"]
+pythonpath = ["services/api/src", "services/auth/src", "services/harness/src", "services/rag/src", "services/api/tests", "services/auth/tests", "services/harness/tests", "services/rag/tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
 
 [dependency-groups]

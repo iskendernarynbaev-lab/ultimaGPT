@@ -12,6 +12,7 @@ from alembic.config import Config
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fake_harness import FakeHarness
+from fake_storage import FakeStorage
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
@@ -20,8 +21,9 @@ from testcontainers.community.postgres import PostgresContainer
 
 from ultima_api.config import load_database_settings
 from ultima_api.main import create_app
-from ultima_api.models import Conversation
+from ultima_api.models import Conversation, FileDeletion
 from ultima_api.services.chat import ChatService
+from ultima_api.services.file_cleanup import FileCleanup
 
 # Самая старая поддерживаемая версия: на новых то же самое работает.
 POSTGRES_IMAGE = "postgres:16-alpine"
@@ -55,6 +57,8 @@ def alembic_config(
         environment.setenv("POSTGRES_USER", postgres.username)
         environment.setenv("POSTGRES_PASSWORD", postgres.password)
         environment.setenv("POSTGRES_DB", postgres.dbname)
+        environment.setenv("S3_ACCESS_KEY", "test")
+        environment.setenv("S3_SECRET_KEY", "test")
         environment.setenv("AUTH_JWT_PUBLIC_KEY_FILE", str(key_file))
         yield Config(ALEMBIC_INI)
 
@@ -97,12 +101,22 @@ def client(anonymous_client: TestClient, authorize: Authorize) -> TestClient:
 
 
 @pytest.fixture
-def harness(anonymous_client: TestClient) -> FakeHarness:
+def storage(anonymous_client: TestClient) -> FakeStorage:
+    """Подменяет S3: файлы лежат в памяти."""
+    fake = FakeStorage()
+    state = cast("FastAPI", anonymous_client.app).state
+    state.file_storage = fake
+    state.file_cleanup = FileCleanup(state.session_factory, fake)
+    return fake
+
+
+@pytest.fixture
+def harness(anonymous_client: TestClient, storage: FakeStorage) -> FakeHarness:
     """Подменяет сервис harness: настоящий в тестах не вызывается."""
     fake = FakeHarness()
     state = cast("FastAPI", anonymous_client.app).state
     state.chat_service = ChatService(
-        state.session_factory, fake.client(), run_timeout=timedelta(minutes=1)
+        state.session_factory, fake.client(), storage, run_timeout=timedelta(minutes=1)
     )
     return fake
 
@@ -111,4 +125,5 @@ async def _delete_all_rows() -> None:
     engine = create_async_engine(load_database_settings().url)
     async with engine.begin() as connection:
         await connection.execute(delete(Conversation))
+        await connection.execute(delete(FileDeletion))
     await engine.dispose()

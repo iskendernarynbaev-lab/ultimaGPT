@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from "react";
 import type { Message } from "../api/types";
 import { useTexts } from "../i18n/language";
 import type { Texts } from "../i18n/ru";
+import { SentFiles } from "./FileList";
 import { Markdown } from "./Markdown";
 import { ToolCallView } from "./ToolCallView";
 
@@ -15,7 +16,15 @@ export const MessageView = memo(function MessageView({
 }) {
   const t = useTexts();
   if (message.role === "user") {
-    return <article className="message-user">{message.content}</article>;
+    return (
+      <article className="message-user">
+        <SentFiles
+          files={message.attachments}
+          disabled={message.status === "running"}
+        />
+        {message.content}
+      </article>
+    );
   }
   const running = message.status === "running";
   const calling = message.tool_calls.some((call) => call.output === null);

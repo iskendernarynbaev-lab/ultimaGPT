@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fake_harness import FakeHarness, finished, text
+from fake_storage import FakeStorage
 from fastapi.testclient import TestClient
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -19,7 +20,7 @@ from ultima_api.harness.client import HarnessClient, HistoryMessage
 from ultima_api.harness.events import HarnessEvent, RunFailed, TextDelta
 from ultima_api.main import create_app
 from ultima_api.models import Conversation, Message, MessageStatus
-from ultima_api.services.chat import ChatService, ReplyEvent
+from ultima_api.services.chat import ChatService, Question, ReplyEvent
 
 pytestmark = pytest.mark.usefixtures("migrated_database")
 
@@ -73,7 +74,7 @@ def _reply(
     service: ChatService, conversation_id: UUID
 ) -> AbstractAsyncContextManager[AsyncIterator[ReplyEvent]]:
     return service.reply(
-        USER, conversation_id, "Привет", model="qwen", access_token=str(USER)
+        USER, conversation_id, Question("Привет", "qwen"), access_token=str(USER)
     )
 
 
@@ -87,7 +88,7 @@ def test_disconnected_client_stops_run_and_keeps_partial_answer() -> None:
         sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
     ) -> None:
         harness = HangingHarness()
-        service = ChatService(sessions, harness, MINUTE)
+        service = ChatService(sessions, harness, FakeStorage(), MINUTE)
 
         async with _reply(service, conversation_id) as events:
             await anext(events)
@@ -104,7 +105,7 @@ def test_cancelled_request_still_saves_answer() -> None:
     async def scenario(
         sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
     ) -> None:
-        service = ChatService(sessions, HangingHarness(), MINUTE)
+        service = ChatService(sessions, HangingHarness(), FakeStorage(), MINUTE)
         waiting = asyncio.Event()
 
         async def request() -> None:
@@ -131,7 +132,7 @@ def test_shutdown_waits_until_cancelled_reply_is_saved() -> None:
     async def scenario(
         sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
     ) -> None:
-        service = ChatService(sessions, HangingHarness(), MINUTE)
+        service = ChatService(sessions, HangingHarness(), FakeStorage(), MINUTE)
         waiting = asyncio.Event()
 
         async def request() -> None:
@@ -157,7 +158,7 @@ def test_reply_abandoned_before_first_event_is_finished() -> None:
     async def scenario(
         sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
     ) -> None:
-        service = ChatService(sessions, HangingHarness(), MINUTE)
+        service = ChatService(sessions, HangingHarness(), FakeStorage(), MINUTE)
 
         async with _reply(service, conversation_id):
             pass
@@ -173,7 +174,9 @@ def test_hanging_run_fails_after_timeout() -> None:
         sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
     ) -> None:
         harness = HangingHarness()
-        service = ChatService(sessions, harness, timedelta(milliseconds=50))
+        service = ChatService(
+            sessions, harness, FakeStorage(), timedelta(milliseconds=50)
+        )
 
         async with _reply(service, conversation_id) as stream:
             events = [event async for event in stream]
@@ -190,7 +193,7 @@ def test_second_question_waits_for_first_answer() -> None:
     async def scenario(
         sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
     ) -> None:
-        service = ChatService(sessions, HangingHarness(), MINUTE)
+        service = ChatService(sessions, HangingHarness(), FakeStorage(), MINUTE)
 
         async def ask() -> bool:
             try:
@@ -232,7 +235,7 @@ def test_reply_left_by_crashed_service_does_not_block_conversation() -> None:
             await session.commit()
         harness = FakeHarness()
         harness.will_stream(text("Да"), finished())
-        service = ChatService(sessions, harness.client(), MINUTE)
+        service = ChatService(sessions, harness.client(), FakeStorage(), MINUTE)
 
         async with _reply(service, conversation_id) as events:
             async for _ in events:
@@ -263,7 +266,7 @@ def test_busy_conversation_returns_409(
                     json={"content": "Привет", "model": "qwen"},
                 ).status_code
 
-        service = ChatService(sessions, HangingHarness(), MINUTE)
+        service = ChatService(sessions, HangingHarness(), FakeStorage(), MINUTE)
         async with _reply(service, conversation_id):
             assert await asyncio.to_thread(ask_over_http) == 409
 

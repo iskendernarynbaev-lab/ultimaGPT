@@ -11,6 +11,7 @@ from ultima_harness.agent.events import (
     ToolFinished,
     ToolStarted,
 )
+from ultima_harness.agent.prompts import SYSTEM_PROMPT
 from ultima_harness.llm.base import (
     LanguageModel,
     Message,
@@ -24,12 +25,6 @@ from ultima_harness.llm.errors import LanguageModelError
 from ultima_harness.tools.base import ToolRegistry
 
 logger = logging.getLogger(__name__)
-
-SYSTEM_PROMPT = """\
-You are ultimaGPT, an assistant for software developers.
-Answer in the language of the user's message.
-Use tools when they give you facts you do not have; do not guess those facts.
-If a request needs a tool you do not have, say so."""
 
 
 class AgentRunner:
