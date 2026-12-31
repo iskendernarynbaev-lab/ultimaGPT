@@ -23,8 +23,8 @@ Confluence pages, and use their results. It cannot read or change your files yet
   by selection or all at once.
 - **Several models.** Pick a model next to the send button. Each reply remembers which model wrote it.
 - **Bring your own key.** The Claude key is checked with Anthropic, stored encrypted and never shown in full again.
-- **Your own agents.** Give an agent a name, a colour, instructions and a model, decide whether it may search your
-  documents, and chat with it. Edits also apply to chats you have already started.
+- **Your own agents.** Give an agent a name, a color, instructions and a model, decide whether it may search your
+  documents, and chat with it. [See how it looks](#agents).
 - **Tool calls.** The model's actions are visible in the conversation, with their input and result.
 - **Answers from your Confluence.** Connect your account, choose spaces, and the agent searches their pages and links to
   the ones it used. Each user searches only the pages they can see.
@@ -36,6 +36,23 @@ Confluence pages, and use their results. It cannot read or change your files yet
 | ![Login page](docs/screenshots/login.png) | ![New chat page](docs/screenshots/home.png) |
 
 ![Window for connecting an Anthropic key](docs/screenshots/connect-key.png)
+
+## Agents
+
+An agent is a name, a color, instructions, a model and a choice of whether it may search your documents.
+A name is enough to start. The creature watches your cursor and jumps when the agent is saved.
+
+![Creating an agent: name, color, instructions, model and document search](docs/screenshots/agent-create.png)
+
+| Your agents | Start of a chat |
+|---|---|
+| ![List of agents](docs/screenshots/agents.png) | ![Agent's start page](docs/screenshots/agent-home.png) |
+
+Here an agent told to look for bugs first reviews a function, using a local Qwen3 14B:
+
+![Code Reviewer agent finds a bug and shows a fixed version](docs/screenshots/agent-chat.png)
+
+See [how an agent works](#how-an-agent-works) inside.
 
 ## Architecture
 
@@ -63,7 +80,7 @@ flowchart LR
 | Service | Responsibility | Database schema |
 |---|---|---|
 | [`web`](services/web) | React interface, nginx as the single entry point | – |
-| [`api`](services/api) | Chats, message history, saving replies | `ultima_db` |
+| [`api`](services/api) | Chats, message history, agent settings, saving replies | `ultima_db` |
 | [`auth`](services/auth) | Users, sign-in, access and refresh tokens | `ultima_auth` |
 | [`harness`](services/harness) | Agent loop, tools, model catalog, users' provider keys | `ultima_harness` |
 | [`rag`](services/rag) | Confluence connections, page index and search. A separate `rag-worker` process loads the pages | `ultima_rag` |
@@ -98,6 +115,34 @@ sequenceDiagram
 ```
 
 If the browser disconnects, `api` stops the run and saves the part of the reply it has received.
+
+### How an agent works
+
+```mermaid
+flowchart LR
+    settings[("Agent settings<br/>in api")] -->|"sent with every run"| build
+    subgraph harness
+        build["Build the system prompt<br/>and the tool list"] --> model["Ask the model"]
+        model -->|"tool call"| tools["Check the input,<br/>run the tools"]
+        tools -->|"result or error"| model
+    end
+    model -->|"no more tool calls"| answer([Final answer])
+```
+
+1. **Settings live in `api`.** They are read again for every question, so an edit also applies to old chats.
+   `harness` stores no agents.
+2. **The prompt is built from parts:** the agent's name, common rules, and the user's instructions.
+3. **Only allowed tools are offered.** Without document search, the model does not receive `search_documents` at all.
+4. **The loop** calls the model, runs the tools it asks for, and adds their results, until the model answers.
+   Several tools in one step run at the same time.
+5. **Limits keep a run under control:** 20 model calls per run by default and 30 seconds per tool. A failed tool does not stop the
+   run: the model sees the error and can try something else.
+
+Deleting an agent keeps its chats, and the usual assistant answers in them from then on.
+
+The code is short: the loop is in [`agent/runner.py`](services/harness/src/ultima_harness/agent/runner.py), the prompt in
+[`agent/prompts.py`](services/harness/src/ultima_harness/agent/prompts.py), and the tools in
+[`tools/`](services/harness/src/ultima_harness/tools).
 
 ### Document search (RAG)
 
