@@ -11,9 +11,8 @@ ultimaGPT is a learning project built the way a production system would be: smal
 boundaries, database migrations, strict typing and tests.
 
 The long-term goal is a coding agent in the spirit of Claude Code. **Today it is a chat assistant with a
-working agent loop**: the model can already call tools, such as searching your
-Confluence pages or reading your project, and use their results. It can edit files after you approve each change, but
-cannot run commands yet. See the [roadmap](#roadmap).
+working agent loop**: the model can search your Confluence pages, read your project and edit its files after you
+approve each change. It cannot run commands yet. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -42,10 +41,10 @@ cannot run commands yet. See the [roadmap](#roadmap).
 
 ## Agents
 
-An agent is a name, a color, instructions, a model and a choice of whether it may search your documents.
+An agent is a name, a color, instructions, a model, and what it may use: your documents and project files.
 A name is enough to start. The creature watches your cursor and jumps when the agent is saved.
 
-![Creating an agent: name, color, instructions, model and document search](docs/screenshots/agent-create.png)
+![Creating an agent: name, color, instructions, model, document search and project files](docs/screenshots/agent-create.png)
 
 | Your agents | Start of a chat |
 |---|---|
@@ -54,6 +53,11 @@ A name is enough to start. The creature watches your cursor and jumps when the a
 Here an agent told to look for bugs first reviews a function, using a local Qwen3 14B:
 
 ![Code Reviewer agent finds a bug and shows a fixed version](docs/screenshots/agent-chat.png)
+
+With access to [project files](#project-files-optional), the agent finds the code itself and proposes a fix. The file
+changes only after you press **Allow**:
+
+![An agent shows a diff and waits for the user to allow or decline it](docs/screenshots/agent-edit.png)
 
 See [how an agent works](#how-an-agent-works) inside.
 
@@ -110,6 +114,10 @@ sequenceDiagram
     loop until the model gives a final answer
         H->>M: history + available tools
         M-->>H: text or a tool call
+        opt the tool changes a file
+            H-->>B: diff, through api
+            B->>H: allow or decline
+        end
         H->>H: run the tool, add the result
     end
     H-->>A: events (SSE)
@@ -129,6 +137,7 @@ flowchart LR
         model -->|"tool call"| tools["Check the input,<br/>run the tools"]
         tools -->|"result or error"| model
     end
+    tools <-->|"before a change:<br/>allow or decline"| user([You])
     model -->|"no more tool calls"| answer([Final answer])
 ```
 
@@ -136,12 +145,16 @@ flowchart LR
    `harness` stores no agents.
 2. **The prompt is built from parts:** the agent's name, common rules, and the user's instructions.
 3. **Only allowed tools are offered.** Without document search, the model does not receive `search_documents` at all.
+   The same goes for project files.
 4. **The loop** calls the model, runs the tools it asks for, and adds their results, until the model answers.
    Several tools in one step run at the same time.
 5. **Changes wait for you.** Each tool declares the permissions it needs. Reading runs at once, but before writing the
    run pauses, shows a diff and continues when you answer. No answer in 5 minutes means no.
 6. **Limits keep a run under control:** 20 model calls per run by default and 30 seconds per tool. A failed tool does not stop the
    run: the model sees the error and can try something else.
+
+The tools for project files are `list_files`, `read_file`, `search_files`, `edit_file` and `create_file`. An agent can
+edit only a file it has read in the same run and that has not changed since.
 
 Deleting an agent keeps its chats, and the usual assistant answers in them from then on.
 
@@ -286,6 +299,9 @@ Pages and vectors stay on your server. If Claude answers, the passages found are
 The contents of the files an agent reads are sent to its model. With Claude they leave your computer, with a local model
 they do not. Keep the project under git, so that any change is easy to undo.
 
+The size of a conversation is not limited yet. A local model with a 32K context window handles a few large files per
+question. Beyond that Ollama silently drops the oldest part, so ask about a specific folder in a big project.
+
 ## Development
 
 Run each service in its own terminal, with automatic reload. `api` also needs the file storage: `make storage-up`.
@@ -308,6 +324,7 @@ make dev-web               # port 3000
 | `make migration SERVICE=api NAME="..."` | Create a migration from model changes |
 | `make rollback SERVICE=api` | Undo the last migration; this can delete data |
 | `make create-admin EMAIL=...` | Create an administrator |
+| `make grant-admin EMAIL=...` | Make a registered user an administrator |
 
 `make help` lists everything. Interactive API docs are at `/docs` on ports 8000 to 8003.
 
@@ -335,6 +352,7 @@ Code comments and development rules are written in Russian.
 - [x] Read a project: list files, open them, search the code
 - [x] Edit files, with a diff to approve before anything changes
 - [ ] Run commands and tests in an isolated environment
-- [ ] Long tasks: planning, history compaction, project memory
+- [ ] Stay within the context window: count tokens, drop old tool results, compact the history
+- [ ] Long tasks: planning, project memory
 - [x] Search in Confluence pages (RAG)
 - [ ] MCP servers

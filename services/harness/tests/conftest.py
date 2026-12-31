@@ -97,6 +97,8 @@ def anonymous_client(migrated_database: None) -> Iterator[TestClient]:
 @pytest.fixture
 def client(anonymous_client: TestClient, authorize: Authorize) -> TestClient:
     """Клиент, вошедший как один и тот же пользователь."""
+    # Папка из .env разработчика не должна попадать в тесты.
+    cast("FastAPI", anonymous_client.app).state.workspace = None
     anonymous_client.headers.update(authorize(uuid4()))
     return anonymous_client
 
