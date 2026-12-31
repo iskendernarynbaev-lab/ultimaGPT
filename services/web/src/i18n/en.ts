@@ -85,6 +85,49 @@ export const en: Texts = {
       empty: (name) => `${name} wasn't attached: the file is empty.`,
     },
   },
+  agents: {
+    title: "Agents",
+    create: "Create an agent",
+    all: "All agents",
+    loading: "Loading agents…",
+    empty: "No agents yet. Create the first one: a name is enough.",
+    noInstructions: "No instructions",
+    agent: (name) => `Agent ${name}`,
+    edit: (name) => `Edit agent ${name}`,
+    remove: (name) => `Delete agent ${name}`,
+    removeTitle: (name) => `Delete agent “${name}”?`,
+    removeText:
+      "Its chats will stay, but the usual assistant will answer in them.",
+    ask: "Message the agent",
+    modelGone:
+      "This agent’s model is no longer available. Choose another one in its settings.",
+    chooseModel:
+      "This agent’s model is no longer available. Choose another one below.",
+    submit: "Create",
+    save: "Save",
+    newTitle: "Who are we creating?",
+    greeting: (name) => `Hi, I’m ${name}`,
+    lead: "Give your agent a name. Adjust the rest below or leave it as it is.",
+    editLead: "Changes also apply to chats you have already started.",
+    name: "Agent name",
+    namePlaceholder: "For example: Lawyer",
+    color: "Color",
+    colors: {
+      violet: "Violet",
+      sky: "Sky blue",
+      mint: "Mint",
+      amber: "Amber",
+      rose: "Rose",
+    },
+    instructions: "Instructions",
+    instructionsPlaceholder:
+      "Answer only from the documents and cite the contract clause",
+    model: "Model",
+    modelHint: "What does the thinking for this agent.",
+    documents: "Documents",
+    documentsHint: "Confluence pages you connected to search.",
+    documentsSwitch: "Search documents",
+  },
   settings: {
     title: "Settings",
     conversations: "Chats",
@@ -127,10 +170,25 @@ export const en: Texts = {
     save: "Save",
     saving: "Saving…",
     saved: "Saved",
-    soon: "The agent doesn't search these spaces yet. Search is the next step.",
+    refresh: "Refresh",
+    syncing: (pages) =>
+      pages > 0 ? `Loading pages, ${pages} ready` : "Loading pages…",
+    synced: (pages, time) =>
+      `${pages} ${pages === 1 ? "page" : "pages"} · ${time}`,
+    failed: "Couldn't load the pages. I'll try again.",
+    privacy:
+      "Pages are refreshed every 15 minutes and stored on this server. If a cloud model answers, the passages found are sent to it with your question.",
+  },
+  syncErrors: {
+    reconnect_required: "Access has ended, reconnect Confluence",
+    confluence_unavailable: "Atlassian isn't responding, retrying soon",
+    embeddings_unavailable: "The embedding model is unavailable, retrying soon",
+    space_unavailable: "This space was deleted or is no longer visible to you",
   },
   chat: {
     untitled: "Chat",
+    sources: "Sources",
+    foundPages: "Pages found",
     placeholder: "Write a message",
     earlier: "Show earlier messages",
     loading: "Loading…",
@@ -203,10 +261,14 @@ export const en: Texts = {
   },
   tools: {
     get_current_time: "Checking the current time",
+    search_documents: "Searching your documents",
   },
   errors: {
     signedOut: "Your session has ended. Log in again.",
     notFound: "Chat not found. It may have been deleted.",
+    agentNotFound: "Agent not found: it may have been deleted.",
+    agentRejected:
+      "The agent was not saved: check its name and keep instructions under 4000 characters.",
     fileNotFound: "File not found. It may have been deleted.",
     busy: "The agent is still answering your last message. Wait a moment.",
     rejected:

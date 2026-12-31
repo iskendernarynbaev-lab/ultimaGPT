@@ -16,7 +16,12 @@ import {
   type TextFile,
   totalSize,
 } from "../chat/files";
-import { mayNotFit, needsKey, useModelChoice } from "../chat/models";
+import {
+  mayNotFit,
+  needsKey,
+  useAgentModel,
+  useModelChoice,
+} from "../chat/models";
 import { useTexts } from "../i18n/language";
 import { DraftFiles } from "./FileList";
 import { ModelNote } from "./ModelNote";
@@ -33,6 +38,8 @@ interface Props {
   onSend: (content: string, model: string, files: TextFile[]) => void;
   /** Модель, которая отвечала в этом диалоге последней. */
   usedModel?: string | null | undefined;
+  /** Модель агента: в диалоге с ним выбирать модель нельзя. */
+  agentModel?: string | undefined;
   /** Длина диалога с файлами: по ней видно, поместится ли он в память модели. */
   historyLength?: number;
   /** Передан, пока идёт ответ: вместо отправки показывается «Стоп». */
@@ -53,7 +60,9 @@ export function Composer(props: Props) {
     name: string;
     problem: FileProblem;
   } | null>(null);
-  const choice = useModelChoice(props.usedModel);
+  const usual = useModelChoice(props.usedModel);
+  const fixed = useAgentModel(props.agentModel);
+  const choice = props.agentModel ? fixed : usual;
   const { model } = choice;
   const ready = model !== null && !needsKey(model);
   const length = value.length + totalSize(files);
@@ -138,7 +147,11 @@ export function Composer(props: Props) {
       {t.files.problems[refused.problem](refused.name)}
     </p>
   ) : (
-    <ModelNote {...choice} overflow={overflow} />
+    <ModelNote
+      {...choice}
+      overflow={overflow}
+      ofAgent={props.agentModel !== undefined}
+    />
   );
 
   return (
@@ -210,10 +223,12 @@ export function Composer(props: Props) {
             >
               <Paperclip size={17} />
             </button>
-            <ModelPicker
-              {...choice}
-              disabled={disabled || onStop !== undefined}
-            />
+            {!props.agentModel && (
+              <ModelPicker
+                {...choice}
+                disabled={disabled || onStop !== undefined}
+              />
+            )}
             {onStop ? (
               <button
                 type="button"

@@ -11,8 +11,8 @@ ultimaGPT is a learning project built the way a production system would be: smal
 boundaries, database migrations, strict typing and tests.
 
 The long-term goal is a coding agent in the spirit of Claude Code. **Today it is a chat assistant with a
-working agent loop**: the model can already call tools and use their results, but the only tool so far tells
-the current time. It cannot read or change your files yet. See the [roadmap](#roadmap).
+working agent loop**: the model can already call tools, such as searching your
+Confluence pages, and use their results. It cannot read or change your files yet. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -23,9 +23,11 @@ the current time. It cannot read or change your files yet. See the [roadmap](#ro
   by selection or all at once.
 - **Several models.** Pick a model next to the send button. Each reply remembers which model wrote it.
 - **Bring your own key.** The Claude key is checked with Anthropic, stored encrypted and never shown in full again.
+- **Your own agents.** Give an agent a name, a colour, instructions and a model, decide whether it may search your
+  documents, and chat with it. Edits also apply to chats you have already started.
 - **Tool calls.** The model's actions are visible in the conversation, with their input and result.
-- **Confluence connection.** Each user connects their own Confluence Cloud and chooses spaces. This prepares for search:
-  the agent does not read these pages yet.
+- **Answers from your Confluence.** Connect your account, choose spaces, and the agent searches their pages and links to
+  the ones it used. Each user searches only the pages they can see.
 - **Accounts.** Email and password or Google sign-in. Chats are visible only to their owner.
 - **English and Russian** interface.
 
@@ -43,16 +45,19 @@ The browser talks to a single address. nginx serves the page and routes API requ
 flowchart LR
     browser([Browser]) --> web["web<br/>nginx + React<br/>:3000"]
     web -->|"/api/auth, /api/users"| auth["auth<br/>accounts, tokens<br/>:8001"]
-    web -->|"other /api"| api["api<br/>chats, messages<br/>:8000"]
+    web -->|"other /api"| api["api<br/>chats, messages, agents<br/>:8000"]
     web -->|"/api/models, /api/keys"| harness["harness<br/>agent, models, keys<br/>:8002"]
     web -->|"/api/sources"| rag["rag<br/>knowledge sources<br/>:8003"]
     api -->|"runs, SSE"| harness
+    harness -->|search| rag
+    worker["rag-worker<br/>indexing"] --> confluence
+    worker & rag -->|embeddings| ollama
     rag --> confluence[Confluence Cloud]
     auth --> google[Google OAuth]
     harness --> ollama["Ollama<br/>(local)"]
     harness --> anthropic[Claude API]
     api --> s3[("SeaweedFS<br/>attached files, S3 API")]
-    auth & api & harness & rag --> db[("PostgreSQL<br/>one schema per service")]
+    auth & api & harness & rag & worker --> db[("PostgreSQL<br/>one schema per service")]
 ```
 
 | Service | Responsibility | Database schema |
@@ -61,7 +66,7 @@ flowchart LR
 | [`api`](services/api) | Chats, message history, saving replies | `ultima_db` |
 | [`auth`](services/auth) | Users, sign-in, access and refresh tokens | `ultima_auth` |
 | [`harness`](services/harness) | Agent loop, tools, model catalog, users' provider keys | `ultima_harness` |
-| [`rag`](services/rag) | Confluence connections and selected spaces | `ultima_rag` |
+| [`rag`](services/rag) | Confluence connections, page index and search. A separate `rag-worker` process loads the pages | `ultima_rag` |
 
 Services never import each other's code or read each other's tables. They communicate only over HTTP.
 
@@ -80,7 +85,7 @@ sequenceDiagram
     participant M as Model
     B->>A: question + model id
     A->>A: save files to S3 and the question to PostgreSQL, load the history
-    A->>H: POST /runs (history, user's token)
+    A->>H: POST /runs (history, agent settings, user's token)
     H->>H: find the model, decrypt the user's key if needed
     loop until the model gives a final answer
         H->>M: history + available tools
@@ -93,6 +98,25 @@ sequenceDiagram
 ```
 
 If the browser disconnects, `api` stops the run and saves the part of the reply it has received.
+
+### Document search (RAG)
+
+1. `rag-worker` takes a selected space from a queue in PostgreSQL (`FOR UPDATE SKIP LOCKED`) every 15 minutes or on request.
+2. It reads only pages whose version changed and removes pages that were deleted or closed to the user.
+3. A page is split by headings into chunks of up to 1,600 characters. Each chunk keeps the page title and headings.
+4. `bge-m3` turns chunks into vectors, stored with pgvector next to a full-text index.
+5. The agent calls `search_documents`. `rag` searches by meaning and by words, then merges both rankings.
+
+`make eval-rag` measures the search on a small made-up wiki with 50 questions. Share of questions whose answer was
+among the 6 chunks given to the model:
+
+| Search | Ordinary questions | Exact names and codes |
+|---|---|---|
+| By words | 89% | 100% |
+| By meaning | 100% | 92% |
+| **Both, words weighted 0.3** | **100%** | **100%** |
+
+The wiki has only 13 short pages, and the weight was chosen on the same questions, so expect lower numbers on real data.
 
 ### Inside a service
 
@@ -152,7 +176,8 @@ make up        # build and start all services
 
 Open <http://localhost:3000> and create an account.
 
-To use a PostgreSQL server you already have, put its settings in `.env` and skip `make db-up`.
+To use a PostgreSQL server you already have, put its settings in `.env` and skip `make db-up`. It needs the
+[pgvector](https://github.com/pgvector/pgvector#installation) extension.
 
 > [!IMPORTANT]
 > `make setup` creates two master keys in `.secrets/`: `harness_master.key` encrypts users' provider keys and
@@ -180,6 +205,8 @@ The button stays hidden until this is configured.
 
 ### Confluence (optional)
 
+Search needs an embedding model: `ollama pull bge-m3` (1.2 GB).
+
 Works with Confluence Cloud. Register one app for the whole server; every user then connects their own account.
 
 1. In the [Atlassian developer console](https://developer.atlassian.com/console/myapps/), create an OAuth 2.0 integration.
@@ -194,7 +221,9 @@ Works with Confluence Cloud. Register one app for the whole server; every user t
 A new app works only for its owner. To let other people connect, turn on sharing under **Distribution**.
 
 Atlassian cannot limit access to chosen spaces: the token can read everything the user can. It is stored encrypted,
-only `rag` can use it, and disconnecting deletes it.
+only `rag` can use it, and `rag` reads only the selected spaces. Disconnecting deletes the token and all loaded pages.
+
+Pages and vectors stay on your server. If Claude answers, the passages found are sent to Anthropic with the question.
 
 ## Development
 
@@ -205,12 +234,14 @@ make dev                   # api, port 8000
 make dev SERVICE=auth      # port 8001
 make dev SERVICE=harness   # port 8002
 make dev SERVICE=rag       # port 8003
+make dev-worker            # loads Confluence pages
 make dev-web               # port 3000
 ```
 
 | Command | What it does |
 |---|---|
 | `make check` | Linters, type checks and all tests (Docker must be running) |
+| `make eval-rag` | Measure search quality (needs Docker and Ollama with `bge-m3`) |
 | `make format` | Format the code |
 | `make logs` / `make down` | Show logs / stop the services (files are kept) |
 | `make migration SERVICE=api NAME="..."` | Create a migration from model changes |
@@ -221,10 +252,10 @@ make dev-web               # port 3000
 
 ```
 services/
-├── api/       chats and messages
+├── api/       chats, messages and agents
 ├── auth/      accounts and tokens
 ├── harness/   agent, tools and model providers
-├── rag/       connected knowledge sources
+├── rag/       Confluence pages: loading and search
 └── web/       browser interface
 compose.yaml   all services in Docker
 Dockerfile     one image recipe for the Python services
@@ -238,8 +269,11 @@ Code comments and development rules are written in Russian.
 
 - [x] Agent loop with tools and interchangeable model providers
 - [x] Web interface, accounts, model choice and personal keys
+- [x] Custom agents with their own instructions and model
+- [ ] Groups of agents that share a task
 - [ ] Read a project: list files, open them, search the code
 - [ ] Edit files, with a diff to approve before anything changes
 - [ ] Run commands and tests in an isolated environment
 - [ ] Long tasks: planning, history compaction, project memory
-- [ ] MCP servers and document search (RAG)
+- [x] Search in Confluence pages (RAG)
+- [ ] MCP servers

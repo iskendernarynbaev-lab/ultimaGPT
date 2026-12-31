@@ -18,14 +18,17 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 
 
 @router.post(
-    "", status_code=status.HTTP_201_CREATED, response_model=ConversationResponse
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ConversationResponse,
+    responses={status.HTTP_404_NOT_FOUND: {"model": ErrorResponse}},
 )
 async def create_conversation(
     payload: ConversationCreate,
     user_id: CurrentUserIdDep,
     service: ConversationServiceDep,
 ) -> Conversation:
-    return await service.create(user_id, payload.title)
+    return await service.create(user_id, payload.title, payload.agent_id)
 
 
 @router.get("", response_model=list[ConversationListItem])

@@ -8,6 +8,7 @@ from ultima_rag.schemas.confluence import (
     SiteResponse,
     SpaceResponse,
     SpaceSelection,
+    SpaceSyncResponse,
 )
 from ultima_rag.schemas.error import CodedErrorResponse
 
@@ -75,6 +76,32 @@ async def select_spaces(
     await service.select_spaces(
         user_id, [(space.site_id, space.id) for space in payload.spaces]
     )
+
+
+@router.get("/sync")
+async def list_sync_states(
+    user_id: CurrentUserIdDep, service: ConfluenceServiceDep
+) -> list[SpaceSyncResponse]:
+    """Как идёт загрузка выбранных разделов. Atlassian не спрашивает."""
+    return [
+        SpaceSyncResponse(
+            site_id=state.site_id,
+            id=state.space_id,
+            pages=state.pages,
+            pending=state.pending,
+            synced_at=state.synced_at,
+            error=state.error,
+        )
+        for state in await service.list_sync_states(user_id)
+    ]
+
+
+@router.post("/sync", status_code=status.HTTP_202_ACCEPTED)
+async def request_sync(
+    user_id: CurrentUserIdDep, service: ConfluenceServiceDep
+) -> None:
+    """Перечитать разделы сейчас. Загрузку выполняет отдельный процесс."""
+    await service.request_sync(user_id)
 
 
 def _to_response(client_id: str | None, sites: list[Site] | None) -> ConfluenceResponse:

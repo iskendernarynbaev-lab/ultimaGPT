@@ -1,6 +1,7 @@
 """Atlassian в памяти: одноразовые коды и refresh-токены, сайты, разделы."""
 
 import json
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -26,6 +27,9 @@ class FakeAtlassian:
         self.sites = [self.site("site-1", "Команда")]
         self.spaces = {"site-1": [space("1", "RAG Test"), space("2", "HR")]}
         self.page_size = 250
+        # Страницы по разделам: id, название, версия и содержимое.
+        self.pages: dict[str, dict[str, dict[str, Any]]] = {"1": {}, "2": {}}
+        self.on_page: Callable[[], None] = lambda: None
         self.requests: list[httpx.Request] = []
         self._issued = 0
         self._access = ""
@@ -35,6 +39,12 @@ class FakeAtlassian:
     def site(id_: str, name: str, scope: str = SPACE_SCOPE) -> dict[str, Any]:
         url = f"https://{id_}.atlassian.net"
         return {"id": id_, "name": name, "url": url, "scopes": [scope]}
+
+    def put_page(self, id_: str, title: str, body: str, space_id: str = "1") -> None:
+        """Создать страницу или новую версию существующей."""
+        pages = self.pages[space_id]
+        version = pages[id_]["version"] + 1 if id_ in pages else 1
+        pages[id_] = {"title": title, "version": version, "body": body}
 
     def client(self) -> ConfluenceClient:
         http = httpx.AsyncClient(transport=httpx.MockTransport(self._handle))
@@ -56,7 +66,15 @@ class FakeAtlassian:
             return httpx.Response(401)
         if request.url.path == "/oauth/token/accessible-resources":
             return httpx.Response(200, json=self.sites)
-        return self._list_spaces(request)
+        match request.url.path.split("/wiki/api/v2/")[1].split("/"):
+            case ["spaces"]:
+                return self._list_spaces(request)
+            case ["spaces", space_id, "pages"]:
+                return self._list_pages(request, space_id)
+            case ["pages", page_id]:
+                return self._get_page(request, page_id)
+            case path:
+                raise AssertionError(f"Unexpected path {path}")
 
     def _issue(self, body: dict[str, str]) -> httpx.Response:
         assert body["client_secret"] == CLIENT_SECRET
@@ -78,11 +96,38 @@ class FakeAtlassian:
         site_id = request.url.path.split("/")[3]
         path = f"/ex/confluence/{site_id}/wiki/api/v2/spaces"
         assert request.url.path == path
+        return self._paginate(request, self.spaces[site_id])
+
+    def _list_pages(self, request: httpx.Request, space_id: str) -> httpx.Response:
+        if space_id not in self.pages:
+            return httpx.Response(404)
+        pages = [
+            {
+                "id": id_,
+                "title": page["title"],
+                "version": {"number": page["version"]},
+                "_links": {"webui": f"/pages/{id_}"},
+            }
+            for id_, page in self.pages[space_id].items()
+        ]
+        return self._paginate(request, pages)
+
+    def _get_page(self, request: httpx.Request, page_id: str) -> httpx.Response:
+        assert request.url.params["body-format"] == "storage"
+        self.on_page()
+        for pages in self.pages.values():
+            if page_id in pages:
+                storage = {"value": pages[page_id]["body"]}
+                return httpx.Response(200, json={"body": {"storage": storage}})
+        return httpx.Response(404)
+
+    def _paginate(
+        self, request: httpx.Request, items: list[dict[str, Any]]
+    ) -> httpx.Response:
         query = parse_qs(request.url.query.decode())
         start = int(query.get("cursor", ["0"])[0])
         end = start + self.page_size
-        spaces = self.spaces[site_id]
         # Чужой адрес: клиент должен взять из ссылки только курсор.
         following = {"next": f"https://evil.test/spaces?cursor={end}"}
-        links = following if end < len(spaces) else {}
-        return httpx.Response(200, json={"results": spaces[start:end], "_links": links})
+        links = following if end < len(items) else {}
+        return httpx.Response(200, json={"results": items[start:end], "_links": links})

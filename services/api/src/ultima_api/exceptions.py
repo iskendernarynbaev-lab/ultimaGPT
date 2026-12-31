@@ -26,6 +26,11 @@ class ConversationNotFoundError(NotFoundError):
         super().__init__(f"Conversation {conversation_id} not found")
 
 
+class AgentNotFoundError(NotFoundError):
+    def __init__(self, agent_id: UUID) -> None:
+        super().__init__(f"Agent {agent_id} not found")
+
+
 class ReplyInProgressError(ConflictError):
     def __init__(self, conversation_id: UUID) -> None:
         super().__init__(f"Conversation {conversation_id} is still being answered")

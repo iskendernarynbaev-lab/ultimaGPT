@@ -1206,6 +1206,43 @@ li.current .delete,
   color: var(--muted);
 }
 
+.message-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.message-sources ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.message-sources a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.message-sources a:hover {
+  background: var(--surface-raised);
+}
+
+.message-sources svg {
+  flex: none;
+}
+
 .thinking {
   display: flex;
   align-items: center;
@@ -1758,6 +1795,575 @@ li.current .delete,
   color: var(--muted);
 }
 
+.source-actions > [role="status"] {
+  margin-left: auto;
+}
+
+.source-refresh {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+
+.source-refresh:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.source-refresh:disabled {
+  opacity: 0.5;
+}
+
+.settings-item .sync-pending {
+  color: var(--pale);
+}
+
+.settings-item .sync-failed {
+  color: #ff9a93;
+}
+
+/* Создание агента. --agent: цвет, который выбрали для агента. */
+
+.agents-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: #c6ccd9;
+}
+
+.agents-link:hover {
+  background: var(--surface);
+}
+
+.agents-link[aria-current="page"] {
+  color: var(--text);
+  background: var(--surface-raised);
+}
+
+.creator {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden auto;
+  padding: 0 clamp(20px, 4vw, 56px) 28px;
+  border-radius: inherit;
+  background: #020204;
+  scrollbar-width: thin;
+  scrollbar-color: #2a2d38 transparent;
+}
+
+.creator-hero {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+}
+
+.creator-intro {
+  position: relative;
+  /* Выше шерсти: ворсинки не должны закрывать кнопку. */
+  z-index: 3;
+}
+
+.creator h1 {
+  font-size: clamp(2.1rem, 4.4vw, 3.7rem);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.creator .lead {
+  max-width: 36ch;
+  margin: 18px 0 28px;
+}
+
+.creator-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* Поле заходит на персонажа, как будто он держит его. */
+  width: calc(100% + 40px);
+  padding: 7px 7px 7px 20px;
+  border: 1px solid color-mix(in srgb, var(--agent) 75%, white);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--agent) 13%, rgb(5 5 10 / 88%));
+  box-shadow: 0 0 34px color-mix(in srgb, var(--agent) 32%, transparent);
+  transition:
+    border-color 0.4s,
+    background 0.4s,
+    box-shadow 0.4s;
+}
+
+.creator-name:focus-within {
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--agent) 45%, transparent),
+    0 0 46px color-mix(in srgb, var(--agent) 50%, transparent);
+}
+
+.creator-name > svg {
+  flex: none;
+  color: color-mix(in srgb, var(--agent) 60%, white);
+}
+
+.creator-name input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: 0;
+  font-size: 1.05rem;
+  background: none;
+}
+
+.creator-name input::placeholder,
+.creator-card textarea::placeholder {
+  color: var(--muted);
+}
+
+.creator-status {
+  min-height: 1.55em;
+  margin: 10px 0 8px 20px;
+  font-size: 0.9rem;
+  color: #ffd9d9;
+}
+
+.creator-colors {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 0 20px;
+  border: 0;
+}
+
+.creator-colors legend {
+  float: left;
+  padding: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.creator-colors input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border-radius: 50%;
+  appearance: none;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.creator-colors input:hover {
+  transform: scale(1.15);
+}
+
+.creator-colors input:checked {
+  box-shadow:
+    0 0 0 3px #020204,
+    0 0 0 5px #fff;
+}
+
+.creature {
+  position: relative;
+  justify-self: center;
+  width: min(118%, 74vh);
+  aspect-ratio: 1;
+  margin: -3% -9%;
+}
+
+/* Сияние за спиной: яркая дуга сверху и мягкий свет вокруг. */
+.creature::before,
+.creature::after {
+  position: absolute;
+  border-radius: 50%;
+  content: "";
+  transition:
+    background 0.4s,
+    box-shadow 0.4s;
+}
+
+.creature::before {
+  inset: 0;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--agent) 62%, transparent) 52%,
+    color-mix(in srgb, var(--agent) 16%, transparent) 76%,
+    transparent
+  );
+}
+
+.creature::after {
+  inset: 9%;
+  box-shadow:
+    inset 0 10px 26px -8px color-mix(in srgb, var(--agent) 55%, white),
+    0 -6px 34px -6px var(--agent);
+  mask-image: linear-gradient(#000 20%, transparent 68%);
+}
+
+.creature canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+
+.creature-plain canvas {
+  inset: 16%;
+  width: 68%;
+  height: 68%;
+  border-radius: 50%;
+  background: radial-gradient(#0b0a14 45%, var(--agent));
+}
+
+.creature-face {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9%;
+}
+
+.creature-eye {
+  display: grid;
+  place-items: center;
+  width: 15.5%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    #fff 52%,
+    color-mix(in srgb, var(--agent) 35%, white) 68%,
+    var(--agent)
+  );
+  box-shadow: 0 0 26px 3px var(--agent);
+  transform: scaleY(var(--lid, 1));
+}
+
+.creature-pupil {
+  position: relative;
+  width: 58%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #04040a;
+  transform: translate(
+    calc(var(--look-x, 0) * 30%),
+    calc(var(--look-y, 0) * 30%)
+  );
+}
+
+.creature-pupil::after {
+  position: absolute;
+  top: 14%;
+  right: 16%;
+  width: 28%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+}
+
+.creator-cards {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.creator-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--agent) 38%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--agent) 7%, rgb(5 5 10 / 86%));
+  transition:
+    border-color 0.4s,
+    background 0.4s;
+}
+
+.creator-card:focus-within {
+  border-color: color-mix(in srgb, var(--agent) 80%, white);
+}
+
+.creator-card > svg {
+  color: color-mix(in srgb, var(--agent) 60%, white);
+}
+
+.creator-card h2 {
+  margin: 8px 0 4px;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.creator-card p,
+.creator-card textarea {
+  font-size: 0.92rem;
+}
+
+.creator-card p {
+  margin-bottom: 12px;
+  color: var(--muted);
+}
+
+.creator-card textarea {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  scrollbar-width: thin;
+}
+
+.creator-card .model-picker,
+.creator-card .switch {
+  margin-top: auto;
+}
+
+.creator-card .model-button {
+  margin-left: -10px;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.creator-card .model-button:hover:not(:disabled),
+.creator-card .model-button[aria-expanded="true"] {
+  color: var(--text);
+  background: rgb(255 255 255 / 10%);
+}
+
+.creator-card .model-menu {
+  right: auto;
+  left: -10px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.switch input {
+  display: flex;
+  width: 36px;
+  height: 21px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: #3a3e4c;
+  appearance: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.switch input::before {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+  transition: transform 0.2s;
+}
+
+.switch input:checked {
+  background: var(--agent);
+}
+
+.switch input:checked::before {
+  transform: translateX(15px);
+}
+
+/* Список агентов */
+
+.agent-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 20px;
+  height: 18px;
+  border-radius: 48% 48% 44% 44%;
+  background: radial-gradient(#0b0a14 35%, var(--agent) 105%);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--agent) 60%, transparent);
+}
+
+.agent-avatar span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.conversations .agent-avatar {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.agents-create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agents-create:hover {
+  background: #fff;
+}
+
+.agents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.agent-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 18px 10px;
+  border: 1px solid color-mix(in srgb, var(--agent) 38%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--agent) 7%, rgb(5 5 10 / 86%));
+  transition: border-color 0.2s;
+}
+
+.agent-card:hover {
+  border-color: color-mix(in srgb, var(--agent) 80%, white);
+}
+
+.agent-card .agent-avatar {
+  gap: 6px;
+  width: 52px;
+  height: 46px;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--agent) 55%, transparent);
+}
+
+.agent-card .agent-avatar span {
+  width: 12px;
+  height: 12px;
+  border: 3px solid #fff;
+  background: #04040a;
+}
+
+.agent-card h2 {
+  margin: 14px 0 4px;
+  font-size: 1.1rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.agent-card h2 a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.agent-card p {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 3.1em;
+  font-size: 0.92rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.agent-card footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.agent-card footer span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-card .icon-button {
+  position: relative;
+  z-index: 1;
+}
+
+.agent-home {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.agent-home .creature {
+  flex: none;
+  width: min(92%, 52vh);
+  margin: -2% 0 -3%;
+}
+
+.agent-home h1 {
+  position: relative;
+  z-index: 2;
+}
+
+.agent-home-composer {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 720px);
+  margin-top: 28px;
+  text-align: left;
+}
+
+.agent-home .composer-chat {
+  border-color: color-mix(in srgb, var(--agent) 60%, transparent);
+  box-shadow: 0 0 34px color-mix(in srgb, var(--agent) 25%, transparent);
+}
+
+.agent-home-edit {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 3;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chat-agent {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  max-width: 50%;
+  padding: 4px 12px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.87rem;
+  background: var(--surface);
+}
+
+.chat-agent:hover {
+  background: var(--surface-raised);
+}
+
 /* Узкий экран: список диалогов выезжает поверх чата. */
 
 @media (width < 800px) {
@@ -1818,6 +2424,34 @@ li.current .delete,
 
   .settings h1 {
     padding-left: 44px;
+  }
+
+  .creator {
+    padding: 0 16px 24px;
+  }
+
+  .creator-hero,
+  .creator-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .creature {
+    grid-row: 1;
+    width: min(100%, 44vh);
+    margin: 0 0 -6%;
+  }
+
+  .creator-name {
+    width: 100%;
+  }
+
+  .creator-colors {
+    margin-bottom: 24px;
+  }
+
+  .creator-name input,
+  .creator-card textarea {
+    font-size: 16px;
   }
 
   .thread,

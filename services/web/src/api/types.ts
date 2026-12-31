@@ -6,6 +6,8 @@ export interface User {
 export interface Conversation {
   id: string;
   title: string;
+  /** Кто отвечает в диалоге. null: обычный помощник. */
+  agent_id: string | null;
   created_at: string;
 }
 

@@ -32,11 +32,14 @@ export async function getConversation(id: string): Promise<Conversation> {
   return (await request(`/api/conversations/${id}`)).json();
 }
 
-export async function createConversation(title: string): Promise<Conversation> {
+export async function createConversation(
+  title: string,
+  agentId: string | null,
+): Promise<Conversation> {
   const response = await request("/api/conversations", {
     method: "POST",
     headers: JSON_HEADERS,
-    body: JSON.stringify({ title }),
+    body: JSON.stringify({ title, agent_id: agentId }),
   });
   return response.json();
 }

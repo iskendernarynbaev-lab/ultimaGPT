@@ -14,6 +14,8 @@ Title = Annotated[
 
 class ConversationCreate(BaseModel):
     title: Title
+    # Кто отвечает в диалоге. Без агента – обычный помощник.
+    agent_id: UUID | None = None
 
 
 class ConversationResponse(BaseModel):
@@ -21,6 +23,7 @@ class ConversationResponse(BaseModel):
 
     id: UUID
     title: str
+    agent_id: UUID | None
     created_at: datetime
 
 

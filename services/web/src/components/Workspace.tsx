@@ -16,12 +16,14 @@ import { ChatStore } from "../chat/store";
 import { toTitle } from "../chat/title";
 import { useTexts } from "../i18n/language";
 import type { ErrorKey } from "../i18n/ru";
+import { AgentPages } from "./AgentPages";
 import { Aurora } from "./Aurora";
 import { Chat } from "./Chat";
 import { Home } from "./Home";
 import { ModelsProvider } from "./ModelsProvider";
 import { Settings } from "./Settings";
 import { Sidebar } from "./Sidebar";
+import { useAgents } from "./useAgents";
 
 interface Props {
   user: User;
@@ -39,6 +41,8 @@ export function Workspace({ user, onLogout }: Props) {
   const currentId = useMatch("/c/:id")?.params.id;
   const settings = useMatch("/settings/:tab?");
   const connecting = useMatch(CONFLUENCE_RETURN_PATH) !== null;
+  const inAgents = useMatch("/agents/*") !== null;
+  const agents = useAgents();
   const inSettings = settings !== null || connecting;
   // Растёт, когда диалог удалили в боковом списке: настройки перечитают своё.
   const [removals, setRemovals] = useState(0);
@@ -75,16 +79,21 @@ export function Workspace({ user, onLogout }: Props) {
     getConversation(missingId).then(setOlder, () => {});
   }, [missingId]);
   useEffect(() => {
-    const page = inSettings ? t.settings.title : current?.title;
+    const page = inSettings
+      ? t.settings.title
+      : inAgents
+        ? t.agents.title
+        : current?.title;
     document.title = page ? `${page} – ultimaGPT` : "ultimaGPT";
-  }, [current, inSettings, t]);
+  }, [current, inSettings, inAgents, t]);
 
   async function start(
     content: string,
     model: string,
     files: TextFile[],
+    agentId: string | null = null,
   ): Promise<void> {
-    const conversation = await createConversation(toTitle(content));
+    const conversation = await createConversation(toTitle(content), agentId);
     setConversations((known) => [conversation, ...known]);
     store.addEmpty(conversation.id);
     void navigate(`/c/${conversation.id}`);
@@ -123,6 +132,7 @@ export function Workspace({ user, onLogout }: Props) {
       <Sidebar
         user={user}
         conversations={conversations}
+        agents={agents.list ?? []}
         currentId={currentId}
         hasMore={hasMore}
         error={listError}
@@ -133,7 +143,7 @@ export function Workspace({ user, onLogout }: Props) {
         onLogout={onLogout}
       />
       <main className="panel">
-        <Aurora dimmed={currentId !== undefined || inSettings} />
+        <Aurora dimmed={currentId !== undefined || inSettings || inAgents} />
         <button
           type="button"
           className="icon-button menu-button"
@@ -148,6 +158,7 @@ export function Workspace({ user, onLogout }: Props) {
               key={currentId}
               id={currentId}
               title={current?.title}
+              agent={agents.list?.find(({ id }) => id === current?.agent_id)}
               store={store}
             />
           ) : inSettings ? (
@@ -156,6 +167,8 @@ export function Workspace({ user, onLogout }: Props) {
               tab={connecting ? "sources" : settings?.params.tab}
               onConversationsRemoved={forget}
             />
+          ) : inAgents ? (
+            <AgentPages agents={agents} onStart={start} />
           ) : (
             <Home onStart={start} />
           )}

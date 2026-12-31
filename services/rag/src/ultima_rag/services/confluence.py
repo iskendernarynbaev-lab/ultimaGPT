@@ -1,26 +1,21 @@
 import logging
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from ultima_rag.confluence import ConfluenceClient, Site, Space, Tokens
+from ultima_rag.confluence import Site, Space
 from ultima_rag.exceptions import (
-    ConfluenceDisabledError,
     NoSitesError,
     ReconnectRequiredError,
     UnknownSpaceError,
 )
 from ultima_rag.models import ConfluenceConnection, ConfluenceSpace
-from ultima_rag.repositories.confluence import ConfluenceRepository
-from ultima_rag.security.encryption import Cipher, DecryptionError
+from ultima_rag.repositories.confluence import ConfluenceRepository, SpaceSync
+from ultima_rag.services.access import ConfluenceAccess
 
 logger = logging.getLogger(__name__)
-
-# Токен, которому осталось меньше, может истечь посреди запроса.
-EXPIRY_MARGIN = timedelta(minutes=1)
 
 # Номер раздела уникален только внутри своего сайта.
 type SpaceRef = tuple[str, str]
@@ -36,22 +31,20 @@ class ConfluenceService:
     """Подключение пользователя к Confluence и выбор разделов.
 
     Пока ждём Atlassian, соединение с базой не занято. Исключение – обновление
-    токена, см. _refresh.
+    токена, см. ConfluenceAccess.
     """
 
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
-        cipher: Cipher,
-        client: ConfluenceClient | None,
+        access: ConfluenceAccess,
     ) -> None:
         self._session_factory = session_factory
-        self._cipher = cipher
-        self._client = client
+        self._access = access
 
     @property
     def client_id(self) -> str | None:
-        return self._client.client_id if self._client else None
+        return self._access.client_id
 
     async def list_sites(self, user_id: UUID) -> list[Site] | None:
         """Подключённые сайты. None, если Confluence не подключён."""
@@ -62,7 +55,7 @@ class ConfluenceService:
     async def connect(
         self, user_id: UUID, *, code: str, redirect_uri: str
     ) -> list[Site]:
-        client = self._require_client()
+        client = self._access.require_client()
         tokens = await client.exchange(code=code, redirect_uri=redirect_uri)
         sites = await client.list_sites(tokens.access)
         if not sites:
@@ -71,7 +64,7 @@ class ConfluenceService:
             repository = ConfluenceRepository(session)
             await repository.save(
                 user_id,
-                **self._encrypt(user_id, tokens),
+                **self._access.encrypt(user_id, tokens),
                 sites=[site.model_dump() for site in sites],
             )
             # Подключить могли другой аккаунт: чужие разделы ему не видны.
@@ -83,6 +76,8 @@ class ConfluenceService:
                     if space.site_id not in available
                 ]
             )
+            # Новому доступу может быть видно другое: перечитываем всё.
+            await repository.request_sync(user_id)
             await session.commit()
         logger.info("User %s connected Confluence, %s sites", user_id, len(sites))
         return sites
@@ -139,72 +134,26 @@ class ConfluenceService:
             await session.commit()
         logger.info("User %s selected %s spaces", user_id, len(wanted))
 
-    async def _fetch_spaces(self, user_id: UUID) -> list[Space]:
-        client = self._require_client()
+    async def request_sync(self, user_id: UUID) -> None:
+        """Перечитать разделы, не дожидаясь расписания."""
         async with self._session_factory() as session:
-            connection = await ConfluenceRepository(session).get(user_id)
-        if connection is None:
-            raise ReconnectRequiredError
-        if _is_fresh(connection):
-            token = self._decrypt(user_id, connection.encrypted_access_token, "access")
-        else:
-            token = await self._refresh(client, user_id)
+            await ConfluenceRepository(session).request_sync(user_id)
+            await session.commit()
+
+    async def list_sync_states(self, user_id: UUID) -> Sequence[SpaceSync]:
+        async with self._session_factory() as session:
+            return await ConfluenceRepository(session).list_sync_states(user_id)
+
+    async def _fetch_spaces(self, user_id: UUID) -> list[Space]:
+        sites = await self.list_sites(user_id)
+        token = await self._access.get_token(user_id)
+        client = self._access.require_client()
         return [
             space
-            for site in _sites(connection)
+            for site in sites or []
             for space in await client.list_spaces(token, site)
         ]
-
-    async def _refresh(self, client: ConfluenceClient, user_id: UUID) -> str:
-        """Обновить токен под блокировкой: refresh-токен Atlassian одноразовый."""
-        async with self._session_factory() as session:
-            repository = ConfluenceRepository(session)
-            connection = await repository.get(user_id, for_update=True)
-            if connection is None:
-                raise ReconnectRequiredError
-            # Пока ждали блокировку, токен мог обновить другой запрос.
-            if _is_fresh(connection):
-                encrypted = connection.encrypted_access_token
-                return self._decrypt(user_id, encrypted, "access")
-            encrypted = connection.encrypted_refresh_token
-            tokens = await client.refresh(self._decrypt(user_id, encrypted, "refresh"))
-            for name, value in self._encrypt(user_id, tokens).items():
-                setattr(connection, name, value)
-            await session.commit()
-        return tokens.access
-
-    def _require_client(self) -> ConfluenceClient:
-        if self._client is None:
-            raise ConfluenceDisabledError
-        return self._client
-
-    def _encrypt(self, user_id: UUID, tokens: Tokens) -> dict[str, bytes | datetime]:
-        return {
-            "encrypted_access_token": self._cipher.encrypt(
-                tokens.access, _context(user_id, "access")
-            ),
-            "encrypted_refresh_token": self._cipher.encrypt(
-                tokens.refresh, _context(user_id, "refresh")
-            ),
-            "access_expires_at": tokens.expires_at,
-        }
-
-    def _decrypt(self, user_id: UUID, encrypted: bytes, kind: str) -> str:
-        try:
-            return self._cipher.decrypt(encrypted, _context(user_id, kind))
-        except DecryptionError as error:
-            # Мастер-ключ заменили. Для пользователя выход один: подключить заново.
-            logger.exception("Confluence tokens of user %s are unreadable", user_id)
-            raise ReconnectRequiredError from error
-
-
-def _is_fresh(connection: ConfluenceConnection) -> bool:
-    return connection.access_expires_at > datetime.now(UTC) + EXPIRY_MARGIN
 
 
 def _sites(connection: ConfluenceConnection) -> list[Site]:
     return [Site.model_validate(site) for site in connection.sites]
-
-
-def _context(user_id: UUID, kind: str) -> str:
-    return f"{user_id}:confluence:{kind}"

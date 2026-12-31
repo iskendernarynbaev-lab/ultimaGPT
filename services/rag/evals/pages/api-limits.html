@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Public API: rate limits and versions</title>
+<h2>Rate limits</h2>
+<p>Each API key may send 600 requests per minute. Bulk endpoints count as 10 requests. When the limit is exceeded, the API returns 429 with a <code>Retry-After</code> header in seconds.</p>
+<p>Partners on the Enterprise plan get 6,000 requests per minute. Ask partners@orbita.example to change the plan.</p>
+<h2>Versioning</h2>
+<p>The version is part of the path, for example <code>/v3/orders</code>. We support each version for 18 months after the next one is released. Version 2 stops working on 1 March 2027.</p>
+<h2>Webhooks</h2>
+<p>We retry a webhook for 24 hours with growing pauses. Your endpoint must answer within 10 seconds. Check the <code>X-Orbita-Signature</code> header, otherwise anyone can send you fake events.</p>
+<h2>Sandbox</h2>
+<p>The sandbox lives at sandbox.orbita.example and is reset every Sunday. Test cards never charge real money.</p>

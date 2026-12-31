@@ -5,11 +5,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Link } from "react-router";
+import type { Agent } from "../api/agents";
 import type { Message } from "../api/types";
 import { type TextFile, totalSize } from "../chat/files";
 import { useModels } from "../chat/models";
 import type { ChatStore } from "../chat/store";
 import { useTexts } from "../i18n/language";
+import { AgentAvatar } from "./AgentAvatar";
 import { Composer } from "./Composer";
 import { MessageView } from "./MessageView";
 
@@ -18,10 +21,12 @@ const STICK_DISTANCE = 80;
 interface Props {
   id: string;
   title: string | undefined;
+  /** Кто отвечает. Нет у обычных диалогов. */
+  agent: Agent | undefined;
   store: ChatStore;
 }
 
-export function Chat({ id, title, store }: Props) {
+export function Chat({ id, title, agent, store }: Props) {
   const t = useTexts();
   const chat = useSyncExternalStore(store.subscribe, () => store.get(id));
   const { catalog } = useModels();
@@ -79,6 +84,15 @@ export function Chat({ id, title, store }: Props) {
   return (
     <section className="chat">
       <header className="chat-header">
+        {agent && (
+          <Link
+            to={`/agents/${agent.id}/edit`}
+            className="chat-agent"
+            aria-label={t.agents.agent(agent.name)}
+          >
+            <AgentAvatar color={agent.color} /> {agent.name}
+          </Link>
+        )}
         <h1>{title ?? t.chat.untitled}</h1>
       </header>
       <div
@@ -131,6 +145,7 @@ export function Chat({ id, title, store }: Props) {
           onSend={send}
           onStop={chat.streaming ? () => store.stop(id) : undefined}
           usedModel={chat.messages.findLast(({ model }) => model)?.model}
+          agentModel={agent?.model}
           historyLength={chat.messages.reduce(
             (sum, { content, attachments }) =>
               sum +

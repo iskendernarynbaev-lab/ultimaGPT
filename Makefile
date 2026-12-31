@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup dev dev-web up down logs create-admin db-up db-down storage-up storage-down migrate rollback migration migration-status \
+.PHONY: help setup dev dev-worker eval-rag dev-web up down logs create-admin db-up db-down storage-up storage-down migrate rollback migration migration-status \
 	format lint typecheck test check
 
 HOST ?= 127.0.0.1
@@ -42,17 +42,23 @@ setup: ## Установить зависимости, создать .env и с
 dev: ## Запустить сервис с автоперезагрузкой (SERVICE=api|auth|harness|rag, PORT=...)
 	uv run --package ultima-$(SERVICE) uvicorn --factory ultima_$(SERVICE).main:create_app --app-dir services/$(SERVICE)/src --reload --reload-dir services/$(SERVICE)/src --host $(HOST) --port $(PORT)
 
+dev-worker: ## Запустить загрузку страниц Confluence в индекс, для make dev SERVICE=rag
+	PYTHONPATH=services/rag/src uv run --package ultima-rag python -m ultima_rag.worker
+
+eval-rag: ## Измерить качество поиска на учебных страницах (нужны Docker и Ollama с bge-m3)
+	uv run --all-packages python services/rag/evals/run.py
+
 dev-web: ## Запустить фронтенд с автообновлением (порт 3000)
 	$(NPM) run dev
 
 up: ## Собрать и запустить все сервисы в Docker (база берётся из .env)
-	docker compose up -d --build --wait storage api auth harness rag web
+	docker compose up -d --build --wait storage api auth harness rag rag-worker web
 
 down: ## Остановить и удалить контейнеры сервисов (файлы сохранятся)
-	docker compose rm --stop --force api auth harness rag web storage
+	docker compose rm --stop --force api auth harness rag rag-worker web storage
 
 logs: ## Показывать логи всех сервисов
-	docker compose logs --follow --tail 50 api auth harness rag web storage
+	docker compose logs --follow --tail 50 api auth harness rag rag-worker web storage
 
 create-admin: ## Создать администратора (EMAIL=...), пароль спросит сам
 	@test -n "$(EMAIL)" || { echo 'Expected EMAIL, e.g.: make create-admin EMAIL=me@example.com'; exit 1; }

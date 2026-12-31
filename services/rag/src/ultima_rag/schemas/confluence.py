@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field, SecretStr
@@ -41,3 +42,15 @@ class SpaceRef(BaseModel):
 
 class SpaceSelection(BaseModel):
     spaces: Annotated[list[SpaceRef], Field(max_length=500)]
+
+
+class SpaceSyncResponse(BaseModel):
+    site_id: str
+    id: str
+    # Сколько страниц доступно поиску.
+    pages: int
+    # Ждёт загрузки или загружается прямо сейчас.
+    pending: bool
+    synced_at: datetime | None
+    # Код последней неудачи.
+    error: str | None

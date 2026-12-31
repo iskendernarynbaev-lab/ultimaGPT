@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ultima_api.config import load_database_settings
 from ultima_api.db.session import create_engine, create_session_factory
 from ultima_api.exceptions import ReplyInProgressError
-from ultima_api.harness.client import HarnessClient, HistoryMessage
+from ultima_api.harness.client import AgentProfile, HarnessClient, HistoryMessage
 from ultima_api.harness.events import HarnessEvent, RunFailed, TextDelta
 from ultima_api.main import create_app
 from ultima_api.models import Conversation, Message, MessageStatus
@@ -35,7 +35,11 @@ class HangingHarness(HarnessClient):
         self.closed = False
 
     async def run(
-        self, model: str, history: Sequence[HistoryMessage], access_token: str
+        self,
+        model: str,
+        history: Sequence[HistoryMessage],
+        access_token: str,
+        agent: AgentProfile | None = None,
     ) -> AsyncGenerator[HarnessEvent]:
         try:
             yield TextDelta(text="Нача")

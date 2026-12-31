@@ -28,6 +28,19 @@ export interface Space {
   selected: boolean;
 }
 
+/** Как идёт загрузка выбранного раздела. */
+export interface SpaceSync {
+  site_id: string;
+  id: string;
+  /** Сколько страниц доступно поиску. */
+  pages: number;
+  /** Ждёт загрузки или загружается прямо сейчас. */
+  pending: boolean;
+  synced_at: string | null;
+  /** Код последней неудачи. */
+  error: string | null;
+}
+
 /** Ответ Atlassian не относится к подключению, начатому в этой вкладке. */
 export class ConfluenceAttemptError extends Error {}
 
@@ -51,6 +64,15 @@ export async function selectSpaces(spaces: Space[]): Promise<void> {
       spaces: spaces.map(({ site_id, id }) => ({ site_id, id })),
     }),
   });
+}
+
+export async function listSyncStates(): Promise<SpaceSync[]> {
+  return (await request(`${PATH}/sync`)).json();
+}
+
+/** Перечитать страницы сейчас, а не по расписанию. */
+export async function requestSync(): Promise<void> {
+  await request(`${PATH}/sync`, { method: "POST" });
 }
 
 /** Запомнить попытку и вернуть адрес страницы Atlassian. */
