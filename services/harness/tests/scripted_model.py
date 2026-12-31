@@ -36,6 +36,7 @@ class ScriptedModel:
     def __init__(self, *script: TurnFinished | Exception) -> None:
         self._script = list(script)
         self.requests: list[list[Message]] = []
+        self.systems: list[str] = []
 
     async def stream(
         self,
@@ -45,6 +46,7 @@ class ScriptedModel:
         tools: Sequence[ToolDefinition],
     ) -> AsyncGenerator[StreamEvent]:
         self.requests.append([*messages])
+        self.systems.append(system)
         step = self._script.pop(0)
         if isinstance(step, Exception):
             raise step

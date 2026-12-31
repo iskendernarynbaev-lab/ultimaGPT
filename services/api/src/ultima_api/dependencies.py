@@ -7,9 +7,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ultima_api.exceptions import InvalidTokenError
+from ultima_api.repositories.agent import AgentRepository
 from ultima_api.repositories.attachment import AttachmentRepository
 from ultima_api.repositories.conversation import ConversationRepository
 from ultima_api.security.tokens import AccessTokenVerifier
+from ultima_api.services.agent import AgentService
 from ultima_api.services.attachment import AttachmentService
 from ultima_api.services.chat import ChatService
 from ultima_api.services.conversation import ConversationService
@@ -51,6 +53,7 @@ def get_conversation_service(
         session,
         ConversationRepository(session),
         AttachmentRepository(session),
+        AgentRepository(session),
         cleanup,
     )
 
@@ -58,6 +61,13 @@ def get_conversation_service(
 ConversationServiceDep = Annotated[
     ConversationService, Depends(get_conversation_service)
 ]
+
+
+def get_agent_service(session: SessionDep) -> AgentService:
+    return AgentService(session, AgentRepository(session))
+
+
+AgentServiceDep = Annotated[AgentService, Depends(get_agent_service)]
 
 
 def get_attachment_service(

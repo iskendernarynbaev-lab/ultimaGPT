@@ -99,3 +99,16 @@ export function fakeDialogs(): void {
     this.open = false;
   };
 }
+
+/** jsdom не рисует: без WebGL персонаж показывает запасной вид. */
+export function fakeCanvas(): void {
+  HTMLCanvasElement.prototype.getContext = () => null;
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+}

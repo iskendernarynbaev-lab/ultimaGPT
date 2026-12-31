@@ -17,7 +17,12 @@ from ultima_api.exceptions import (
     StorageUnavailableError,
     StoredFileMissingError,
 )
-from ultima_api.harness.client import HarnessClient, HarnessError, HistoryMessage
+from ultima_api.harness.client import (
+    AgentProfile,
+    HarnessClient,
+    HarnessError,
+    HistoryMessage,
+)
 from ultima_api.harness.events import (
     HarnessEvent,
     RunFailed,
@@ -27,7 +32,8 @@ from ultima_api.harness.events import (
     ToolStarted,
     Usage,
 )
-from ultima_api.models import Attachment, Message, MessageRole, MessageStatus
+from ultima_api.models import Agent, Attachment, Message, MessageRole, MessageStatus
+from ultima_api.repositories.agent import AgentRepository
 from ultima_api.repositories.conversation import ConversationRepository
 from ultima_api.repositories.message import MessageRepository
 from ultima_api.schemas.message import AttachmentResponse
@@ -63,6 +69,7 @@ class TextFile:
 @dataclass(frozen=True, slots=True)
 class Question:
     content: str
+    # В диалоге с агентом отвечает модель агента, а не эта.
     model: str
     files: Sequence[TextFile] = ()
 
@@ -79,6 +86,7 @@ class _Draft:
     messages: Sequence[Message]
     # Содержимое только что приложенных файлов: перечитывать его незачем.
     contents: dict[UUID, str]
+    agent: AgentProfile | None
     status: MessageStatus = MessageStatus.CANCELLED
     content: str = ""
     tool_calls: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
@@ -232,6 +240,13 @@ class ChatService:
             if await messages.has_running(conversation_id):
                 raise ReplyInProgressError(conversation_id)
 
+            # Читаем при каждом вопросе: правка агента действует и в старых диалогах.
+            agent = conversation.agent_id and await AgentRepository(session).get(
+                user_id, conversation.agent_id
+            )
+            model = agent.model if agent else question.model
+            profile = _to_profile(agent) if agent else None
+
             asked = Message(
                 conversation_id=conversation_id,
                 role=MessageRole.USER,
@@ -254,7 +269,7 @@ class ChatService:
                 role=MessageRole.ASSISTANT,
                 status=MessageStatus.RUNNING,
                 content="",
-                model=question.model,
+                model=model,
             )
             await messages.add(answer)
             await session.commit()
@@ -266,7 +281,7 @@ class ChatService:
             ],
         )
         contents = {file_id: file.content for file_id, file in files.items()}
-        return _Draft(started, question.model, history, contents)
+        return _Draft(started, model, history, contents, profile)
 
     async def _read_files(self, draft: _Draft) -> dict[UUID, str]:
         """Содержимое всех файлов диалога по их id."""
@@ -298,7 +313,7 @@ class ChatService:
             async with asyncio.timeout_at(deadline):
                 history = _to_history(draft.messages, await self._read_files(draft))
             async with aclosing(
-                self._harness.run(draft.model, history, access_token)
+                self._harness.run(draft.model, history, access_token, draft.agent)
             ) as events:
                 while final is None:
                     # Лимит на ожидание события, а не на весь цикл: внутри
@@ -340,6 +355,14 @@ class ChatService:
             logger.warning(
                 "Reply %s is already finished or deleted", draft.started.message_id
             )
+
+
+def _to_profile(agent: Agent) -> AgentProfile:
+    return {
+        "name": agent.name,
+        "instructions": agent.instructions,
+        "search_documents": agent.search_documents,
+    }
 
 
 def _to_history(

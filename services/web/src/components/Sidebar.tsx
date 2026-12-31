@@ -1,15 +1,18 @@
-import { Plus, Search, Trash2, X } from "lucide-react";
+import { Bot, Plus, Search, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, NavLink } from "react-router";
+import type { Agent } from "../api/agents";
 import type { Conversation, User } from "../api/types";
 import { useTexts } from "../i18n/language";
 import type { ErrorKey } from "../i18n/ru";
 import { AccountMenu } from "./AccountMenu";
+import { AgentAvatar } from "./AgentAvatar";
 import { Logo } from "./Logo";
 
 interface Props {
   user: User;
   conversations: Conversation[];
+  agents: Agent[];
   currentId: string | undefined;
   hasMore: boolean;
   error: ErrorKey | null;
@@ -55,6 +58,9 @@ export function Sidebar(props: Props) {
         <Link to="/" className="new-chat" onClick={onClose}>
           <Plus size={16} aria-hidden /> {t.sidebar.create}
         </Link>
+        <NavLink to="/agents" className="agents-link" onClick={onClose}>
+          <Bot size={16} aria-hidden /> {t.agents.title}
+        </NavLink>
         <label className="search">
           <Search size={15} aria-hidden />
           <input
@@ -67,50 +73,54 @@ export function Sidebar(props: Props) {
         </label>
         <nav className="conversations" aria-label={t.sidebar.title}>
           <ul>
-            {visible.map((item) => (
-              <li
-                key={item.id}
-                className={item.id === currentId ? "current" : undefined}
-              >
-                <Link
-                  to={`/c/${item.id}`}
-                  title={item.title}
-                  aria-current={item.id === currentId ? "page" : undefined}
-                  onClick={onClose}
+            {visible.map((item) => {
+              const agent = props.agents.find(({ id }) => id === item.agent_id);
+              return (
+                <li
+                  key={item.id}
+                  className={item.id === currentId ? "current" : undefined}
                 >
-                  {item.title}
-                </Link>
-                {confirming === item.id ? (
-                  <button
-                    // key: новая кнопка вместо прежней, иначе фокус не перейдёт.
-                    key="confirm"
-                    type="button"
-                    className="confirm-delete"
-                    onBlur={() => setConfirming(null)}
-                    onClick={(event) => {
-                      // Второй щелчок двойного клика – ещё не подтверждение.
-                      if (event.detail > 1) return;
-                      setConfirming(null);
-                      void props.onRemove(item.id);
-                    }}
-                    // biome-ignore lint/a11y/noAutofocus: заменяет нажатую кнопку
-                    autoFocus
+                  <Link
+                    to={`/c/${item.id}`}
+                    title={item.title}
+                    aria-current={item.id === currentId ? "page" : undefined}
+                    onClick={onClose}
                   >
-                    {t.sidebar.confirmRemove}
-                  </button>
-                ) : (
-                  <button
-                    key="delete"
-                    type="button"
-                    className="icon-button delete"
-                    aria-label={t.sidebar.remove(item.title)}
-                    onClick={() => setConfirming(item.id)}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
-              </li>
-            ))}
+                    {agent && <AgentAvatar color={agent.color} />}
+                    {item.title}
+                  </Link>
+                  {confirming === item.id ? (
+                    <button
+                      // key: новая кнопка вместо прежней, иначе фокус не перейдёт.
+                      key="confirm"
+                      type="button"
+                      className="confirm-delete"
+                      onBlur={() => setConfirming(null)}
+                      onClick={(event) => {
+                        // Второй щелчок двойного клика – ещё не подтверждение.
+                        if (event.detail > 1) return;
+                        setConfirming(null);
+                        void props.onRemove(item.id);
+                      }}
+                      // biome-ignore lint/a11y/noAutofocus: заменяет нажатую кнопку
+                      autoFocus
+                    >
+                      {t.sidebar.confirmRemove}
+                    </button>
+                  ) : (
+                    <button
+                      key="delete"
+                      type="button"
+                      className="icon-button delete"
+                      aria-label={t.sidebar.remove(item.title)}
+                      onClick={() => setConfirming(item.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {props.error ? (
             <p className="sidebar-note" role="alert">

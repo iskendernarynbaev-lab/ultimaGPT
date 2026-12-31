@@ -4,8 +4,9 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ultima_api.exceptions import ConversationNotFoundError
+from ultima_api.exceptions import AgentNotFoundError, ConversationNotFoundError
 from ultima_api.models import Conversation
+from ultima_api.repositories.agent import AgentRepository
 from ultima_api.repositories.attachment import AttachmentRepository
 from ultima_api.repositories.conversation import ConversationRepository
 from ultima_api.services.file_cleanup import FileCleanup
@@ -21,15 +22,21 @@ class ConversationService:
         session: AsyncSession,
         conversations: ConversationRepository,
         attachments: AttachmentRepository,
+        agents: AgentRepository,
         cleanup: FileCleanup,
     ) -> None:
         self._session = session
         self._conversations = conversations
         self._attachments = attachments
+        self._agents = agents
         self._cleanup = cleanup
 
-    async def create(self, user_id: UUID, title: str) -> Conversation:
-        conversation = Conversation(user_id=user_id, title=title)
+    async def create(
+        self, user_id: UUID, title: str, agent_id: UUID | None
+    ) -> Conversation:
+        if agent_id and await self._agents.get(user_id, agent_id) is None:
+            raise AgentNotFoundError(agent_id)
+        conversation = Conversation(user_id=user_id, title=title, agent_id=agent_id)
         await self._conversations.add(conversation)
         await self._session.commit()
         logger.info("Conversation %s created", conversation.id)

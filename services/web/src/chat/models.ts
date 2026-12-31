@@ -49,6 +49,15 @@ export function useModelChoice(used?: string | null): ModelChoice {
   };
 }
 
+/** Модель, которую задал агент. Обычный выбор человека она не меняет. */
+export function useAgentModel(id: string | undefined): ModelChoice {
+  const { catalog } = useModels();
+  return {
+    model: catalog?.models.find((model) => model.id === id) ?? null,
+    choose: () => {},
+  };
+}
+
 export function needsKey(model: Model): boolean {
   return model.key !== null && model.key.last_four === null;
 }

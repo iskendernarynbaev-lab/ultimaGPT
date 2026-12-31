@@ -44,7 +44,7 @@ ECHO = Tool(name="echo", description="Echo", input_model=EchoInput, handler=_ech
 
 def _run(model: ScriptedModel, max_turns: int = 5) -> list[AgentEvent]:
     async def collect() -> list[AgentEvent]:
-        runner = AgentRunner(ToolRegistry([ECHO]), max_turns)
+        runner = AgentRunner(ToolRegistry([ECHO]), max_turns, "Ты помощник")
         return [event async for event in runner.run(model, [UserMessage("Привет")])]
 
     return asyncio.run(collect())
@@ -59,6 +59,14 @@ def test_text_answer_is_streamed_and_finished() -> None:
             stop_reason="end_turn", usage=Usage(input_tokens=10, output_tokens=5)
         ),
     ]
+
+
+def test_model_gets_the_system_prompt_of_the_run() -> None:
+    model = ScriptedModel(turn("Здравствуй"))
+
+    _run(model)
+
+    assert model.systems == ["Ты помощник"]
 
 
 def test_tool_results_are_returned_to_model_together() -> None:

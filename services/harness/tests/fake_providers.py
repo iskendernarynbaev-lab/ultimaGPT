@@ -1,5 +1,8 @@
 """Оба провайдера за настоящей фабрикой: видно, с каким ключом к ним пришли."""
 
+import json
+from typing import Any
+
 import httpx2
 from anthropic import DefaultAsyncHttpxClient
 from openai import AsyncOpenAI
@@ -16,6 +19,7 @@ class FakeProviders:
         # (ключ, путь) каждого запроса к Anthropic.
         self.anthropic_requests: list[tuple[str, str]] = []
         self.local_requests = 0
+        self.last_local_request: dict[str, Any] = {}
 
     def factory(self) -> LanguageModelFactory:
         return LanguageModelFactory(
@@ -47,6 +51,7 @@ class FakeProviders:
             return httpx2.Response(200, json={"data": [], "has_more": False})
         return fake.respond(Reply(text="Я Claude"))
 
-    def _local(self, _: httpx2.Request) -> httpx2.Response:
+    def _local(self, request: httpx2.Request) -> httpx2.Response:
         self.local_requests += 1
+        self.last_local_request = json.loads(request.content)
         return openai_stream({"content": "Здравствуй\nмир"}, finish_reason="stop")

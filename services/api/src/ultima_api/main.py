@@ -22,7 +22,14 @@ from ultima_api.exceptions import (
     StorageUnavailableError,
 )
 from ultima_api.harness.client import HarnessClient, create_harness_http_client
-from ultima_api.routers import attachments, conversations, health, messages, usage
+from ultima_api.routers import (
+    agents,
+    attachments,
+    conversations,
+    health,
+    messages,
+    usage,
+)
 from ultima_api.schemas.error import ErrorResponse
 from ultima_api.security.tokens import AccessTokenVerifier, load_public_key
 from ultima_api.services.chat import ChatService
@@ -99,6 +106,7 @@ def create_protected_router() -> APIRouter:
         dependencies=[Depends(get_current_user_id)],
         responses={status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse}},
     )
+    router.include_router(agents.router)
     router.include_router(conversations.router)
     router.include_router(messages.router)
     router.include_router(attachments.router)

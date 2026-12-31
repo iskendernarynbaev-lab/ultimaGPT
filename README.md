@@ -23,6 +23,8 @@ Confluence pages, and use their results. It cannot read or change your files yet
   by selection or all at once.
 - **Several models.** Pick a model next to the send button. Each reply remembers which model wrote it.
 - **Bring your own key.** The Claude key is checked with Anthropic, stored encrypted and never shown in full again.
+- **Your own agents.** Give an agent a name, a colour, instructions and a model, decide whether it may search your
+  documents, and chat with it. Edits also apply to chats you have already started.
 - **Tool calls.** The model's actions are visible in the conversation, with their input and result.
 - **Answers from your Confluence.** Connect your account, choose spaces, and the agent searches their pages and links to
   the ones it used. Each user searches only the pages they can see.
@@ -43,7 +45,7 @@ The browser talks to a single address. nginx serves the page and routes API requ
 flowchart LR
     browser([Browser]) --> web["web<br/>nginx + React<br/>:3000"]
     web -->|"/api/auth, /api/users"| auth["auth<br/>accounts, tokens<br/>:8001"]
-    web -->|"other /api"| api["api<br/>chats, messages<br/>:8000"]
+    web -->|"other /api"| api["api<br/>chats, messages, agents<br/>:8000"]
     web -->|"/api/models, /api/keys"| harness["harness<br/>agent, models, keys<br/>:8002"]
     web -->|"/api/sources"| rag["rag<br/>knowledge sources<br/>:8003"]
     api -->|"runs, SSE"| harness
@@ -83,7 +85,7 @@ sequenceDiagram
     participant M as Model
     B->>A: question + model id
     A->>A: save files to S3 and the question to PostgreSQL, load the history
-    A->>H: POST /runs (history, user's token)
+    A->>H: POST /runs (history, agent settings, user's token)
     H->>H: find the model, decrypt the user's key if needed
     loop until the model gives a final answer
         H->>M: history + available tools
@@ -250,7 +252,7 @@ make dev-web               # port 3000
 
 ```
 services/
-├── api/       chats and messages
+├── api/       chats, messages and agents
 ├── auth/      accounts and tokens
 ├── harness/   agent, tools and model providers
 ├── rag/       Confluence pages: loading and search
@@ -267,6 +269,8 @@ Code comments and development rules are written in Russian.
 
 - [x] Agent loop with tools and interchangeable model providers
 - [x] Web interface, accounts, model choice and personal keys
+- [x] Custom agents with their own instructions and model
+- [ ] Groups of agents that share a task
 - [ ] Read a project: list files, open them, search the code
 - [ ] Edit files, with a diff to approve before anything changes
 - [ ] Run commands and tests in an isolated environment

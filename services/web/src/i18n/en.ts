@@ -85,6 +85,49 @@ export const en: Texts = {
       empty: (name) => `${name} wasn't attached: the file is empty.`,
     },
   },
+  agents: {
+    title: "Agents",
+    create: "Create an agent",
+    all: "All agents",
+    loading: "Loading agents…",
+    empty: "No agents yet. Create the first one: a name is enough.",
+    noInstructions: "No instructions",
+    agent: (name) => `Agent ${name}`,
+    edit: (name) => `Edit agent ${name}`,
+    remove: (name) => `Delete agent ${name}`,
+    removeTitle: (name) => `Delete agent “${name}”?`,
+    removeText:
+      "Its chats will stay, but the usual assistant will answer in them.",
+    ask: "Message the agent",
+    modelGone:
+      "This agent’s model is no longer available. Choose another one in its settings.",
+    chooseModel:
+      "This agent’s model is no longer available. Choose another one below.",
+    submit: "Create",
+    save: "Save",
+    newTitle: "Who are we creating?",
+    greeting: (name) => `Hi, I’m ${name}`,
+    lead: "Give your agent a name. Adjust the rest below or leave it as it is.",
+    editLead: "Changes also apply to chats you have already started.",
+    name: "Agent name",
+    namePlaceholder: "For example: Lawyer",
+    color: "Color",
+    colors: {
+      violet: "Violet",
+      sky: "Sky blue",
+      mint: "Mint",
+      amber: "Amber",
+      rose: "Rose",
+    },
+    instructions: "Instructions",
+    instructionsPlaceholder:
+      "Answer only from the documents and cite the contract clause",
+    model: "Model",
+    modelHint: "What does the thinking for this agent.",
+    documents: "Documents",
+    documentsHint: "Confluence pages you connected to search.",
+    documentsSwitch: "Search documents",
+  },
   settings: {
     title: "Settings",
     conversations: "Chats",
@@ -223,6 +266,9 @@ export const en: Texts = {
   errors: {
     signedOut: "Your session has ended. Log in again.",
     notFound: "Chat not found. It may have been deleted.",
+    agentNotFound: "Agent not found: it may have been deleted.",
+    agentRejected:
+      "The agent was not saved: check its name and keep instructions under 4000 characters.",
     fileNotFound: "File not found. It may have been deleted.",
     busy: "The agent is still answering your last message. Wait a moment.",
     rejected:

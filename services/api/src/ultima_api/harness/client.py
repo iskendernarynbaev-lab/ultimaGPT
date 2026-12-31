@@ -26,6 +26,14 @@ class HistoryMessage(TypedDict):
     attachments: NotRequired[list[HistoryFile]]
 
 
+class AgentProfile(TypedDict):
+    """Чем этот агент отличается от обычного помощника."""
+
+    name: str
+    instructions: str
+    search_documents: bool
+
+
 class _Refusal(BaseModel):
     """Ошибка, причину которой пользователь может исправить: например, нет ключа."""
 
@@ -47,14 +55,18 @@ class HarnessClient:
         self._http = http
 
     async def run(
-        self, model: str, history: Sequence[HistoryMessage], access_token: str
+        self,
+        model: str,
+        history: Sequence[HistoryMessage],
+        access_token: str,
+        agent: AgentProfile | None = None,
     ) -> AsyncGenerator[HarnessEvent]:
         """Запустить агента. Последнее событие всегда RunFinished или RunFailed."""
         try:
             async with self._http.sse(
                 "/runs",
                 method="POST",
-                json={"model": model, "messages": history},
+                json={"model": model, "messages": history, "agent": agent},
                 headers={"Authorization": f"Bearer {access_token}"},
             ) as source:
                 if not source.response.is_success:

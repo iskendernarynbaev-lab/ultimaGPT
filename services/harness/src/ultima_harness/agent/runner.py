@@ -11,7 +11,6 @@ from ultima_harness.agent.events import (
     ToolFinished,
     ToolStarted,
 )
-from ultima_harness.agent.prompts import SYSTEM_PROMPT
 from ultima_harness.llm.base import (
     LanguageModel,
     Message,
@@ -30,9 +29,10 @@ logger = logging.getLogger(__name__)
 class AgentRunner:
     """Цикл агента: модель отвечает или просит инструменты, и так до ответа."""
 
-    def __init__(self, tools: ToolRegistry, max_turns: int) -> None:
+    def __init__(self, tools: ToolRegistry, max_turns: int, system_prompt: str) -> None:
         self._tools = tools
         self._max_turns = max_turns
+        self._system_prompt = system_prompt
 
     async def run(
         self, model: LanguageModel, history: Sequence[Message]
@@ -63,7 +63,7 @@ class AgentRunner:
             turn: TurnFinished | None = None
             async with aclosing(
                 model.stream(
-                    system=SYSTEM_PROMPT,
+                    system=self._system_prompt,
                     messages=messages,
                     tools=self._tools.definitions(),
                 )

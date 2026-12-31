@@ -21,7 +21,7 @@ from testcontainers.community.postgres import PostgresContainer
 
 from ultima_api.config import load_database_settings
 from ultima_api.main import create_app
-from ultima_api.models import Conversation, FileDeletion
+from ultima_api.models import Agent, Conversation, FileDeletion
 from ultima_api.services.chat import ChatService
 from ultima_api.services.file_cleanup import FileCleanup
 
@@ -125,5 +125,6 @@ async def _delete_all_rows() -> None:
     engine = create_async_engine(load_database_settings().url)
     async with engine.begin() as connection:
         await connection.execute(delete(Conversation))
+        await connection.execute(delete(Agent))
         await connection.execute(delete(FileDeletion))
     await engine.dispose()

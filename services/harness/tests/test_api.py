@@ -57,6 +57,32 @@ def test_attached_files_are_accepted(
     assert providers.local_requests == 1
 
 
+@pytest.mark.parametrize(
+    ("agent", "tools"),
+    [
+        (None, ["get_current_time", "search_documents"]),
+        (
+            {"name": "Юрист", "search_documents": True},
+            ["get_current_time", "search_documents"],
+        ),
+        ({"name": "Юрист", "search_documents": False}, ["get_current_time"]),
+    ],
+    ids=["assistant", "agent-with-documents", "agent-without-documents"],
+)
+def test_agent_gets_only_its_tools(
+    client: TestClient,
+    providers: FakeProviders,
+    agent: dict[str, Any] | None,
+    tools: list[str],
+) -> None:
+    client.post("/runs", json={**RUN, "agent": agent})
+
+    sent = providers.last_local_request
+    assert [tool["function"]["name"] for tool in sent["tools"]] == tools
+    name = agent["name"] if agent else "ultimaGPT"
+    assert sent["messages"][0]["content"].startswith(f"You are {name},")
+
+
 def test_unknown_model_is_rejected_before_stream(client: TestClient) -> None:
     response = client.post("/runs", json={**RUN, "model": "missing"})
 

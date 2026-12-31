@@ -4,10 +4,12 @@ import { useTexts } from "../i18n/language";
 interface Props extends ModelChoice {
   /** Что может не поместиться в память модели: диалог или сам вопрос. */
   overflow: "tooLong" | "tooLarge" | null;
+  /** Модель задана агентом: другую выбирают в его настройках. */
+  ofAgent: boolean;
 }
 
 /** Почему нельзя отправить сообщение или что учесть перед отправкой. */
-export function ModelNote({ model, choose, overflow }: Props) {
+export function ModelNote({ model, choose, overflow, ofAgent }: Props) {
   const t = useTexts();
   const { catalog, error, reload, connect } = useModels();
 
@@ -22,7 +24,10 @@ export function ModelNote({ model, choose, overflow }: Props) {
       </p>
     );
   }
-  if (!model) return <p className="model-note">{t.models.gone}</p>;
+  if (!model) {
+    const text = ofAgent ? t.agents.modelGone : t.models.gone;
+    return <p className="model-note">{text}</p>;
+  }
   const { id, name, key } = model;
   if (key && needsKey(model)) {
     return (
