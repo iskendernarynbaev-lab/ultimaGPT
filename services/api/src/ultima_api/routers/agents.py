@@ -59,4 +59,5 @@ def _to_settings(payload: AgentWrite) -> AgentSettings:
         instructions=payload.instructions,
         model=payload.model,
         search_documents=payload.search_documents,
+        files=payload.files,
     )

@@ -1,10 +1,12 @@
 import asyncio
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from pydantic import BaseModel
 from scripted_model import ScriptedModel, call, tool_turn, turn
 
+from ultima_harness.agent.approvals import Approvals
 from ultima_harness.agent.events import (
     AgentEvent,
     RunFailed,
@@ -39,12 +41,19 @@ async def _echo(tool_input: EchoInput) -> str:
     return tool_input.value
 
 
-ECHO = Tool(name="echo", description="Echo", input_model=EchoInput, handler=_echo)
+ECHO = Tool(
+    name="echo",
+    description="Echo",
+    input_model=EchoInput,
+    handler=_echo,
+    needs=frozenset(),
+)
 
 
 def _run(model: ScriptedModel, max_turns: int = 5) -> list[AgentEvent]:
     async def collect() -> list[AgentEvent]:
-        runner = AgentRunner(ToolRegistry([ECHO]), max_turns, "Ты помощник")
+        tools = ToolRegistry([ECHO])
+        runner = AgentRunner(tools, max_turns, "Ты помощник", Approvals(), uuid4())
         return [event async for event in runner.run(model, [UserMessage("Привет")])]
 
     return asyncio.run(collect())

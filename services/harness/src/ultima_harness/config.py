@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import DirectoryPath, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -56,6 +56,8 @@ class HarnessSettings(BaseSettings):
 
     # Предохранитель от бесконечного цикла и неожиданных расходов.
     max_turns: int = Field(default=20, ge=1)
+    # Папка, с файлами которой работают агенты администратора. Пусто – не работают.
+    workspace_dir: DirectoryPath | None = None
     # Поиск по документам пользователя.
     rag_url: str = "http://127.0.0.1:8003"
 

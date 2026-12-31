@@ -19,6 +19,7 @@ class AgentSettings:
     instructions: str
     model: str
     search_documents: bool
+    files: str
 
 
 class AgentService:
@@ -66,3 +67,4 @@ def _apply(agent: Agent, settings: AgentSettings) -> None:
     agent.instructions = settings.instructions
     agent.model = settings.model
     agent.search_documents = settings.search_documents
+    agent.files = settings.files

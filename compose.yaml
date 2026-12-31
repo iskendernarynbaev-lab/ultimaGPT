@@ -68,8 +68,12 @@ services:
       HARNESS_MASTER_KEY_FILE: /run/secrets/harness_master
       HARNESS_RAG_URL: http://rag:8003
       HARNESS_MAX_TURNS: ${HARNESS_MAX_TURNS:-}
+      # Внутри контейнера папка проекта всегда здесь, а без настройки выключена.
+      HARNESS_WORKSPACE_DIR: ${HARNESS_WORKSPACE_DIR:+/workspace}
       OPENAI_BASE_URL: ${DOCKER_OPENAI_BASE_URL:-http://host.docker.internal:11434/v1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ${HARNESS_WORKSPACE_DIR:-/dev/null}:/workspace
     secrets:
       - harness_master
       - jwt_public

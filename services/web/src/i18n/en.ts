@@ -127,6 +127,17 @@ export const en: Texts = {
     documents: "Documents",
     documentsHint: "Confluence pages you connected to search.",
     documentsSwitch: "Search documents",
+    files: "Project files",
+    filesHint: {
+      ready: "You approve every change separately.",
+      off: "No folder is set: add HARNESS_WORKSPACE_DIR to .env.",
+      admin_only: "Only for agents of an administrator.",
+    },
+    fileAccess: {
+      none: "No access",
+      read: "Read only",
+      write: "Read and edit",
+    },
   },
   settings: {
     title: "Settings",
@@ -258,10 +269,23 @@ export const en: Texts = {
     done: "Done",
     input: "Input",
     output: "Result",
+    change: "Change",
+  },
+  approval: {
+    title: "The agent wants to change a file. Allow it?",
+    allow: "Allow",
+    decline: "Decline",
+    waiting: "Waiting for your decision",
+    closed: "This question is closed: time ran out or the reply was stopped.",
   },
   tools: {
     get_current_time: "Checking the current time",
     search_documents: "Searching your documents",
+    list_files: "Looking at the list of files",
+    read_file: "Reading a file",
+    search_files: "Searching the files",
+    edit_file: "Editing a file",
+    create_file: "Creating a file",
   },
   errors: {
     signedOut: "Your session has ended. Log in again.",

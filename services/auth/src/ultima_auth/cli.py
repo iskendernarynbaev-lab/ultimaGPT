@@ -1,10 +1,12 @@
-"""Служебные команды: ключ подписи и первый администратор."""
+"""Служебные команды: ключ подписи и администраторы."""
 
 import argparse
 import asyncio
 import getpass
 import logging
 import sys
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from pydantic import ValidationError
 
@@ -26,21 +28,30 @@ from ultima_auth.services.user import UserService
 logger = logging.getLogger(__name__)
 
 
-async def create_admin(admin: UserCreate) -> None:
+@asynccontextmanager
+async def _user_service() -> AsyncGenerator[UserService]:
     engine = create_engine(load_database_settings().url)
     try:
         async with create_session_factory(engine)() as session:
-            service = UserService(
+            yield UserService(
                 session=session,
                 users=UserRepository(session),
                 refresh_tokens=RefreshTokenRepository(session),
                 passwords=PasswordHasher(),
             )
-            await service.create(
-                admin.email, admin.password.get_secret_value(), admin.role
-            )
     finally:
         await engine.dispose()
+
+
+async def create_admin(admin: UserCreate) -> None:
+    async with _user_service() as service:
+        await service.create(admin.email, admin.password.get_secret_value(), admin.role)
+
+
+async def grant_admin(email: str) -> bool:
+    async with _user_service() as service:
+        # Email хранится в нижнем регистре.
+        return await service.grant_admin(email.strip().lower())
 
 
 def _run_create_admin(email: str) -> int:
@@ -64,6 +75,15 @@ def _run_create_admin(email: str) -> int:
     return 0
 
 
+def _run_grant_admin(email: str) -> int:
+    if not asyncio.run(grant_admin(email)):
+        logger.error("User with this email not found. Register first")
+        return 1
+    # Роль записана в токене, а он обновляется не сразу.
+    logger.info("Done. Log out and log in again to get the new rights")
+    return 0
+
+
 def _run_generate_key() -> int:
     settings = AuthSettings()
     if settings.jwt_private_key_file.exists():
@@ -84,10 +104,13 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("generate-key")
     commands.add_parser("create-admin").add_argument("--email", required=True)
+    commands.add_parser("grant-admin").add_argument("--email", required=True)
     arguments = parser.parse_args()
 
     if arguments.command == "generate-key":
         return _run_generate_key()
+    if arguments.command == "grant-admin":
+        return _run_grant_admin(arguments.email)
     return _run_create_admin(arguments.email)
 
 

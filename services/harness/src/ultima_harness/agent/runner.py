@@ -2,9 +2,12 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
+from uuid import UUID
 
+from ultima_harness.agent.approvals import Approvals
 from ultima_harness.agent.events import (
     AgentEvent,
+    ApprovalRequested,
     RunFailed,
     RunFinished,
     TextDelta,
@@ -16,6 +19,8 @@ from ultima_harness.llm.base import (
     Message,
     StopReason,
     TextChunk,
+    ToolCall,
+    ToolResult,
     ToolResultsMessage,
     TurnFinished,
     Usage,
@@ -25,14 +30,29 @@ from ultima_harness.tools.base import ToolRegistry
 
 logger = logging.getLogger(__name__)
 
+DECLINED = (
+    "The user declined this change, nothing is changed. Do not repeat it: "
+    "explain in your answer what you wanted to do, or ask what they prefer"
+)
+NO_ANSWER = "The user did not answer in time, nothing is changed. Finish your answer"
+
 
 class AgentRunner:
     """Цикл агента: модель отвечает или просит инструменты, и так до ответа."""
 
-    def __init__(self, tools: ToolRegistry, max_turns: int, system_prompt: str) -> None:
+    def __init__(
+        self,
+        tools: ToolRegistry,
+        max_turns: int,
+        system_prompt: str,
+        approvals: Approvals,
+        user_id: UUID,
+    ) -> None:
         self._tools = tools
         self._max_turns = max_turns
         self._system_prompt = system_prompt
+        self._approvals = approvals
+        self._user_id = user_id
 
     async def run(
         self, model: LanguageModel, history: Sequence[Message]
@@ -88,16 +108,57 @@ class AgentRunner:
                 yield ToolStarted(
                     tool_call_id=call.id, name=call.name, input=call.input
                 )
-            results = await asyncio.gather(*(self._tools.call(call) for call in calls))
-            for result in results:
-                yield ToolFinished(
-                    tool_call_id=result.tool_call_id,
-                    output=result.output,
-                    is_error=result.is_error,
-                )
-            messages += [turn.message, ToolResultsMessage(tuple(results))]
+            results: dict[int, ToolResult] = {}
+            async with aclosing(self._execute(calls, results)) as events:
+                async for event in events:
+                    yield event
+            # По номеру, а не по id: некоторые серверы повторяют id.
+            ordered = tuple(results[index] for index in range(len(calls)))
+            messages += [turn.message, ToolResultsMessage(ordered)]
 
         yield _finish("max_turns", usage)
+
+    async def _execute(
+        self, calls: Sequence[ToolCall], results: dict[int, ToolResult]
+    ) -> AsyncGenerator[AgentEvent]:
+        """Выполнить вызовы одного хода и записать результаты под их номерами.
+
+        Чтение идёт сразу и параллельно. Изменения – по одному: следующее может
+        зависеть от предыдущего, и человек решает о каждом отдельно.
+        """
+        asking = [i for i, call in enumerate(calls) if self._tools.asks_user(call)]
+        free = [i for i in range(len(calls)) if i not in asking]
+        done = await asyncio.gather(*(self._tools.call(calls[i]) for i in free))
+        for index, result in zip(free, done, strict=True):
+            results[index] = result
+            yield _to_event(result)
+
+        for index in asking:
+            call = calls[index]
+            preview = await self._tools.preview(call)
+            if isinstance(preview, ToolResult):
+                result = preview
+            else:
+                with self._approvals.open(self._user_id) as approval:
+                    yield ApprovalRequested(
+                        approval_id=approval.id, tool_call_id=call.id, preview=preview
+                    )
+                    allowed = await approval.wait()
+                if allowed:
+                    result = await self._tools.call(call)
+                else:
+                    reason = NO_ANSWER if allowed is None else DECLINED
+                    result = ToolResult(call.id, reason, is_error=True)
+            results[index] = result
+            yield _to_event(result)
+
+
+def _to_event(result: ToolResult) -> ToolFinished:
+    return ToolFinished(
+        tool_call_id=result.tool_call_id,
+        output=result.output,
+        is_error=result.is_error,
+    )
 
 
 def _finish(stop_reason: str, usage: Usage) -> RunFinished:

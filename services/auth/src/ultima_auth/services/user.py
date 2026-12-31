@@ -88,6 +88,14 @@ class UserService:
             raise SelfAdminChangeError
         return await self._apply(await self.get(user_id), changes)
 
+    async def grant_admin(self, email: str) -> bool:
+        """Сделать пользователя администратором. False, если такого email нет."""
+        user = await self._users.get_by_email(email)
+        if user is None:
+            return False
+        await self._apply(user, UserChanges(role=Role.ADMIN))
+        return True
+
     async def deactivate(self, admin: User, user_id: UUID) -> None:
         await self.update_as_admin(admin, user_id, UserChanges(is_active=False))
 

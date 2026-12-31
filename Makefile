@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup dev dev-worker eval-rag dev-web up down logs create-admin db-up db-down storage-up storage-down migrate rollback migration migration-status \
+.PHONY: help setup dev dev-worker eval-rag dev-web up down logs create-admin grant-admin db-up db-down storage-up storage-down migrate rollback migration migration-status \
 	format lint typecheck test check
 
 HOST ?= 127.0.0.1
@@ -63,6 +63,10 @@ logs: ## Показывать логи всех сервисов
 create-admin: ## Создать администратора (EMAIL=...), пароль спросит сам
 	@test -n "$(EMAIL)" || { echo 'Expected EMAIL, e.g.: make create-admin EMAIL=me@example.com'; exit 1; }
 	@$(AUTH_CLI) create-admin --email "$(EMAIL)"
+
+grant-admin: ## Сделать администратором того, кто уже зарегистрирован (EMAIL=...)
+	@test -n "$(EMAIL)" || { echo 'Expected EMAIL, e.g.: make grant-admin EMAIL=me@example.com'; exit 1; }
+	@$(AUTH_CLI) grant-admin --email "$(EMAIL)"
 
 db-up: ## Запустить Postgres и дождаться готовности
 	docker compose up -d --wait postgres

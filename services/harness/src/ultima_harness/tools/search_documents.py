@@ -47,6 +47,8 @@ def create_search_documents(
         ),
         input_model=SearchDocumentsInput,
         handler=search,
+        # Свой сервис, и только страницы самого пользователя: спрашивать не о чем.
+        needs=frozenset(),
     )
 
 

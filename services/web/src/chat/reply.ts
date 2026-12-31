@@ -1,4 +1,4 @@
-import type { Message, ReplyEvent } from "../api/types";
+import type { Message, ReplyEvent, ToolCall } from "../api/types";
 
 /** Применить событие к ответу. Повторяет то, как ответ собирает сервер. */
 export function applyEvent(message: Message, event: ReplyEvent): Message {
@@ -14,19 +14,21 @@ export function applyEvent(message: Message, event: ReplyEvent): Message {
         input: event.input,
         output: null,
         is_error: false,
+        preview: null,
       };
       return { ...message, content, tool_calls: [...message.tool_calls, call] };
     }
+    case "approval_requested": {
+      const { approval_id, preview } = event;
+      return updateCall(message, event.tool_call_id, { approval_id, preview });
+    }
     case "tool_finished": {
-      // С конца: некоторые модели повторяют id в разных шагах.
-      const index = message.tool_calls.findLastIndex(
-        (call) => call.id === event.tool_call_id,
-      );
       const { output, is_error } = event;
-      const calls = message.tool_calls.map((call, position) =>
-        position === index ? { ...call, output, is_error } : call,
-      );
-      return { ...message, tool_calls: calls };
+      return updateCall(message, event.tool_call_id, {
+        output,
+        is_error,
+        approval_id: undefined,
+      });
     }
     case "run_finished":
       return {
@@ -40,4 +42,17 @@ export function applyEvent(message: Message, event: ReplyEvent): Message {
       // Сервер может быть новее страницы: незнакомое событие не ошибка.
       return message;
   }
+}
+
+function updateCall(
+  message: Message,
+  id: string,
+  changes: Partial<ToolCall>,
+): Message {
+  // С конца: некоторые модели повторяют id в разных шагах.
+  const index = message.tool_calls.findLastIndex((call) => call.id === id);
+  const calls = message.tool_calls.map((call, position) =>
+    position === index ? { ...call, ...changes } : call,
+  );
+  return { ...message, tool_calls: calls };
 }

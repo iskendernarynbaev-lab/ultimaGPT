@@ -13,6 +13,7 @@ LAWYER = {
     "instructions": "Указывай пункт договора",
     "model": "qwen",
     "search_documents": True,
+    "files": "read",
 }
 
 
@@ -64,6 +65,7 @@ def test_agents_are_listed_in_order_of_creation(client: TestClient) -> None:
         {"instructions": "x" * 4001},
         {"instructions": "a\0b"},
         {"model": "Bad Model"},
+        {"files": "delete"},
     ],
 )
 def test_invalid_agent_is_rejected(client: TestClient, changes: dict[str, str]) -> None:
@@ -75,6 +77,7 @@ def test_invalid_agent_is_rejected(client: TestClient, changes: dict[str, str]) 
 def test_agent_can_be_changed(client: TestClient) -> None:
     agent = _create(client)
     changed = {**LAWYER, "name": "Кадровик", "search_documents": False}
+    changed["files"] = "write"
 
     response = client.put(f"/agents/{agent['id']}", json=changed)
 
@@ -131,6 +134,7 @@ def test_agent_answers_with_its_own_model_and_settings(
         "name": "Юрист",
         "instructions": "Указывай пункт договора",
         "search_documents": True,
+        "files": "read",
     }
     answer = client.get(f"/conversations/{conversation['id']}/messages").json()[-1]
     assert answer["model"] == "claude"

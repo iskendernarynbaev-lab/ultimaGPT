@@ -135,6 +135,7 @@ def test_tool_calls_are_saved(
             "input": {"timezone": "UTC"},
             "output": "12:00",
             "is_error": False,
+            "preview": None,
         }
     ]
 

@@ -1,6 +1,7 @@
 """События сервиса harness. Копия его контракта: код друг друга сервисы не импортируют."""
 
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field, TypeAdapter
 
@@ -22,6 +23,15 @@ class ToolStarted(BaseModel):
     tool_call_id: str
     name: str
     input: Any
+
+
+class ApprovalRequested(BaseModel):
+    """Инструмент ждёт решения. Ответ браузер отправляет сразу в harness."""
+
+    type: Literal["approval_requested"] = "approval_requested"
+    approval_id: UUID
+    tool_call_id: str
+    preview: str
 
 
 class ToolFinished(BaseModel):
@@ -46,7 +56,12 @@ class RunFailed(BaseModel):
 
 
 type HarnessEvent = Annotated[
-    TextDelta | ToolStarted | ToolFinished | RunFinished | RunFailed,
+    TextDelta
+    | ToolStarted
+    | ApprovalRequested
+    | ToolFinished
+    | RunFinished
+    | RunFailed,
     Field(discriminator="type"),
 ]
 

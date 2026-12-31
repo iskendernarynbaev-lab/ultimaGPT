@@ -65,6 +65,10 @@ export interface ToolCall {
   input: unknown;
   output: string | null;
   is_error: boolean;
+  /** Изменение, о котором спросили человека, в формате unified diff. */
+  preview: string | null;
+  /** Есть, пока ждём решения. Известно только вкладке, где идёт ответ. */
+  approval_id?: string | undefined;
 }
 
 export interface Message {
@@ -95,6 +99,12 @@ export type ReplyEvent =
     }
   | { type: "text_delta"; text: string }
   | { type: "tool_started"; tool_call_id: string; name: string; input: unknown }
+  | {
+      type: "approval_requested";
+      approval_id: string;
+      tool_call_id: string;
+      preview: string;
+    }
   | {
       type: "tool_finished";
       tool_call_id: string;

@@ -69,7 +69,14 @@ test("reply is assembled from events", async () => {
     ["assistant", "completed", "Смотрю.\n\nПолдень"],
   ]);
   expect(store.get(ID).messages[1]?.tool_calls).toEqual([
-    { id: "t", name: "clock", input: {}, output: "12", is_error: false },
+    {
+      id: "t",
+      name: "clock",
+      input: {},
+      output: "12",
+      is_error: false,
+      preview: null,
+    },
   ]);
   expect(store.get(ID).streaming).toBe(false);
 });

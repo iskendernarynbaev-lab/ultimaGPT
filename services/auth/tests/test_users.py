@@ -1,8 +1,11 @@
+import asyncio
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from helpers import PASSWORD, login, login_headers, refresh_status, register
+
+from ultima_auth.cli import grant_admin
 
 NEW_PASSWORD = "another long password"  # noqa: S105 - тестовое значение
 
@@ -186,3 +189,16 @@ def test_user_cannot_change_own_role(client: TestClient) -> None:
     )
 
     assert response.json()["role"] == "user"
+
+
+def test_registered_user_can_be_made_admin_from_terminal(client: TestClient) -> None:
+    email = register(client)["email"]
+    assert client.get("/users", headers=login_headers(client)).status_code == 403
+
+    assert asyncio.run(grant_admin(email.upper()))
+
+    assert client.get("/users", headers=login_headers(client)).status_code == 200
+
+
+def test_unknown_user_is_not_made_admin(client: TestClient) -> None:
+    assert not asyncio.run(grant_admin("nobody@example.com"))

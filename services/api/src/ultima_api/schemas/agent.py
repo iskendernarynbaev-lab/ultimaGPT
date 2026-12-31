@@ -9,6 +9,8 @@ from ultima_api.schemas.message import MODEL_PATTERN
 
 INSTRUCTIONS_MAX_LENGTH = 4000
 
+type FileAccess = Literal["none", "read", "write"]
+
 
 class AgentWrite(BaseModel):
     """Все настройки сразу: так же их показывает и отправляет форма."""
@@ -36,6 +38,7 @@ class AgentWrite(BaseModel):
     # id из каталога harness. Есть ли там такая модель, проверяет он сам.
     model: Annotated[str, Field(pattern=MODEL_PATTERN)]
     search_documents: bool
+    files: FileAccess = "none"
 
 
 class AgentResponse(BaseModel):
@@ -47,4 +50,5 @@ class AgentResponse(BaseModel):
     instructions: str
     model: str
     search_documents: bool
+    files: str
     created_at: datetime

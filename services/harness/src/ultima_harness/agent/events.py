@@ -1,6 +1,7 @@
 """События запуска агента: контракт с клиентом, одинаковый для всех моделей."""
 
 from typing import Any, Literal
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -17,6 +18,16 @@ class ToolStarted(BaseModel):
     tool_call_id: str
     name: str
     input: Any
+
+
+class ApprovalRequested(BaseModel):
+    """Инструмент ждёт решения пользователя: POST /approvals/{approval_id}."""
+
+    type: Literal["approval_requested"] = "approval_requested"
+    approval_id: UUID
+    tool_call_id: str
+    # Что именно изменится, в формате unified diff.
+    preview: str
 
 
 class ToolFinished(BaseModel):
@@ -42,4 +53,6 @@ class RunFailed(BaseModel):
     message: str
 
 
-type AgentEvent = TextDelta | ToolStarted | ToolFinished | RunFinished | RunFailed
+type AgentEvent = (
+    TextDelta | ToolStarted | ApprovalRequested | ToolFinished | RunFinished | RunFailed
+)

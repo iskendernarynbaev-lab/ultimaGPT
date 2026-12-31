@@ -1,7 +1,14 @@
-import { Cpu, FileSearch, ScrollText, Sparkles } from "lucide-react";
-import { type CSSProperties, type FormEvent, useState } from "react";
+import {
+  Cpu,
+  FileSearch,
+  FolderCode,
+  ScrollText,
+  Sparkles,
+} from "lucide-react";
+import { type CSSProperties, type FormEvent, useEffect, useState } from "react";
 import { AGENT_COLORS, type AgentColor, COLOR_NAMES } from "../agents/colors";
-import type { Agent, AgentSettings } from "../api/agents";
+import type { Agent, AgentSettings, FileAccess } from "../api/agents";
+import { getWorkspaceStatus, type WorkspaceStatus } from "../api/workspace";
 import { useModels } from "../chat/models";
 import { useTexts } from "../i18n/language";
 import type { ErrorKey } from "../i18n/ru";
@@ -11,6 +18,7 @@ import { toAgentErrorKey } from "./useAgents";
 
 const NAME_LIMIT = 40;
 const INSTRUCTIONS_LIMIT = 4000;
+const FILE_ACCESS: FileAccess[] = ["none", "read", "write"];
 
 interface Props {
   /** null: создаём нового. */
@@ -26,6 +34,8 @@ export function AgentCreator({ agent, onSave }: Props) {
   const [instructions, setInstructions] = useState(agent?.instructions ?? "");
   const [modelId, setModelId] = useState(agent?.model ?? null);
   const [documents, setDocuments] = useState(agent?.search_documents ?? true);
+  const [files, setFiles] = useState<FileAccess>(agent?.files ?? "none");
+  const workspace = useWorkspaceStatus();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
 
@@ -45,6 +55,7 @@ export function AgentCreator({ agent, onSave }: Props) {
         instructions: instructions.trim(),
         model: model.id,
         search_documents: documents,
+        files,
       });
     } catch (failure) {
       setError(toAgentErrorKey(failure));
@@ -137,7 +148,41 @@ export function AgentCreator({ agent, onSave }: Props) {
             {t.agents.documentsSwitch}
           </label>
         </section>
+        <section className="creator-card">
+          <FolderCode size={18} aria-hidden />
+          <h2>
+            <label htmlFor="agent-files">{t.agents.files}</label>
+          </h2>
+          <p>{t.agents.filesHint[workspace ?? "ready"]}</p>
+          <select
+            id="agent-files"
+            value={files}
+            disabled={workspace === "off" || workspace === "admin_only"}
+            onChange={(event) => setFiles(event.target.value as FileAccess)}
+          >
+            {FILE_ACCESS.map((access) => (
+              <option key={access} value={access}>
+                {t.agents.fileAccess[access]}
+              </option>
+            ))}
+          </select>
+        </section>
       </div>
     </form>
   );
+}
+
+/** null: ещё не знаем. Без ответа форма работает, права всё равно проверит сервер. */
+function useWorkspaceStatus(): WorkspaceStatus | null {
+  const [status, setStatus] = useState<WorkspaceStatus | null>(null);
+  useEffect(() => {
+    let active = true;
+    getWorkspaceStatus()
+      .then((value) => active && setStatus(value))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  return status;
 }

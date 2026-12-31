@@ -137,6 +137,17 @@ export const ru = {
     documents: "Документы",
     documentsHint: "Страницы Confluence из подключённых разделов.",
     documentsSwitch: "Искать в документах",
+    files: "Файлы проекта",
+    filesHint: {
+      ready: "Каждую правку ты подтверждаешь отдельно.",
+      off: "Папка не настроена: укажи HARNESS_WORKSPACE_DIR в .env.",
+      admin_only: "Доступны только агентам администратора.",
+    },
+    fileAccess: {
+      none: "Нет доступа",
+      read: "Только чтение",
+      write: "Чтение и правка",
+    },
   },
   settings: {
     title: "Настройки",
@@ -280,11 +291,24 @@ export const ru = {
     done: "Готово",
     input: "Запрос",
     output: "Результат",
+    change: "Изменение",
+  },
+  approval: {
+    title: "Агент хочет изменить файл. Разрешить?",
+    allow: "Разрешить",
+    decline: "Отклонить",
+    waiting: "Ждёт твоего решения",
+    closed: "Вопрос уже закрыт: время вышло или ответ остановлен.",
   },
   /** Ключи – имена инструментов агента. */
   tools: {
     get_current_time: "Смотрю текущее время",
     search_documents: "Ищу в твоих документах",
+    list_files: "Смотрю список файлов",
+    read_file: "Читаю файл",
+    search_files: "Ищу в файлах",
+    edit_file: "Правлю файл",
+    create_file: "Создаю файл",
   },
   errors: {
     signedOut: "Сессия закончилась, войди заново.",

@@ -1,8 +1,8 @@
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import cast
+from typing import Protocol, cast
 from uuid import UUID, uuid4
 
 import jwt
@@ -27,7 +27,9 @@ from ultima_harness.security.encryption import generate_master_key
 POSTGRES_IMAGE = "postgres:16-alpine"
 ALEMBIC_INI = Path(__file__).parents[1] / "alembic.ini"
 
-type Authorize = Callable[[UUID], dict[str, str]]
+
+class Authorize(Protocol):
+    def __call__(self, user_id: UUID, role: str = "user") -> dict[str, str]: ...
 
 
 @pytest.fixture(scope="session")
@@ -72,11 +74,12 @@ def migrated_database(alembic_config: Config) -> Iterator[None]:
 def authorize(signing_key: Ed25519PrivateKey) -> Authorize:
     """Заголовки с таким же токеном, какой выпускает сервис auth."""
 
-    def build_headers(user_id: UUID) -> dict[str, str]:
+    def build_headers(user_id: UUID, role: str = "user") -> dict[str, str]:
         claims = {
             "iss": "ultima-auth",
             "aud": "ultima",
             "sub": str(user_id),
+            "role": role,
             "exp": datetime.now(UTC) + timedelta(minutes=5),
         }
         token = jwt.encode(claims, signing_key, algorithm="EdDSA")

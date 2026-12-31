@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { App } from "./App";
 import type { Agent } from "./api/agents";
+import type { ReplyEvent } from "./api/types";
 import { setLanguage } from "./i18n/language";
 import {
   fakeCanvas,
@@ -22,6 +23,7 @@ const LAWYER: Agent = {
   instructions: "Указывай пункт",
   model: "claude",
   search_documents: true,
+  files: "none",
 };
 
 beforeEach(() => {
@@ -38,8 +40,43 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+const STARTED: ReplyEvent = {
+  type: "reply_started",
+  user_message_id: "m1",
+  message_id: "m2",
+  attachments: [],
+};
+
+const ANSWER: ReplyEvent[] = [
+  STARTED,
+  { type: "text_delta", text: "Пункт 3" },
+  { type: "run_finished", stop_reason: "end_turn" },
+];
+
+const EDIT: ReplyEvent[] = [
+  STARTED,
+  {
+    type: "tool_started",
+    tool_call_id: "t1",
+    name: "edit_file",
+    input: { path: "app.py" },
+  },
+  {
+    type: "approval_requested",
+    approval_id: "p1",
+    tool_call_id: "t1",
+    preview: "--- app.py\n+++ app.py\n@@ -1 +1 @@\n-b = 2\n+b = 3\n",
+  },
+];
+
 /** Сервер, который помнит агентов и диалог. */
-function serve({ agents = [] as Agent[], agentsFailure = false } = {}) {
+function serve({
+  agents = [] as Agent[],
+  agentsFailure = false,
+  workspace = "ready",
+  events = ANSWER,
+  open: unfinished = false,
+} = {}) {
   let saved = agents;
   const conversation = {
     id: "c1",
@@ -73,16 +110,10 @@ function serve({ agents = [] as Agent[], agentsFailure = false } = {}) {
       Response.json(conversation, { status: 201 }),
     "GET /api/conversations/c1/messages": () => Response.json([]),
     "POST /api/conversations/c1/messages": () =>
-      stream([
-        {
-          type: "reply_started",
-          user_message_id: "m1",
-          message_id: "m2",
-          attachments: [],
-        },
-        { type: "text_delta", text: "Пункт 3" },
-        { type: "run_finished", stop_reason: "end_turn" },
-      ]),
+      stream(events, { open: unfinished }),
+    "GET /api/workspace": () => Response.json({ status: workspace }),
+    "POST /api/approvals/p1": () => new Response(null, { status: 204 }),
+    "POST /api/approvals/closed": () => new Response(null, { status: 404 }),
   });
 }
 
@@ -146,6 +177,7 @@ test("created agent is saved and ready to talk", async () => {
     instructions: "Указывай пункт",
     model: "qwen",
     search_documents: true,
+    files: "none",
   });
 });
 
@@ -245,4 +277,90 @@ test("unknown agent is reported instead of an empty page", async () => {
   open("/agents/gone");
 
   expect(await screen.findByText(/Агент не найден/)).toBeDefined();
+});
+
+test("access to project files is chosen for an agent", async () => {
+  const requests = serve({ agents: [LAWYER] });
+  const user = userEvent.setup();
+  open("/agents/a1/edit");
+
+  await user.selectOptions(
+    await screen.findByLabelText("Файлы проекта"),
+    "Чтение и правка",
+  );
+  await user.click(screen.getByRole("button", { name: "Сохранить" }));
+
+  expect(await screen.findByLabelText("Сообщение")).toBeDefined();
+  const saved = await sent(requests, "PUT", "/api/agents/a1");
+  expect(saved.files).toBe("write");
+});
+
+test("files can not be chosen when they are only for administrators", async () => {
+  serve({ workspace: "admin_only" });
+  open("/agents/new");
+
+  expect(
+    await screen.findByText("Доступны только агентам администратора."),
+  ).toBeDefined();
+  expect(screen.getByLabelText("Файлы проекта")).toHaveProperty(
+    "disabled",
+    true,
+  );
+});
+
+test.each([
+  ["Разрешить", true],
+  ["Отклонить", false],
+])("change is shown and answered: %s", async (button, allowed) => {
+  const requests = serve({ agents: [LAWYER], events: EDIT, open: true });
+  const user = userEvent.setup();
+  open("/agents/a1");
+  await user.type(await screen.findByLabelText("Сообщение"), "Правь{Enter}");
+
+  expect((await screen.findByText("+b = 3")).className).toBe("diff-added");
+  expect(screen.getByText("-b = 2").className).toBe("diff-removed");
+  await user.click(screen.getByRole("button", { name: button }));
+
+  expect(await sent(requests, "POST", "/api/approvals/p1")).toEqual({
+    allowed,
+  });
+  expect(screen.getByRole("button", { name: button })).toHaveProperty(
+    "disabled",
+    true,
+  );
+});
+
+test("answered change turns into a usual tool call", async () => {
+  const result: ReplyEvent = {
+    type: "tool_finished",
+    tool_call_id: "t1",
+    output: "File app.py is changed",
+    is_error: false,
+  };
+  serve({ agents: [LAWYER], events: [...EDIT, result], open: true });
+  const user = userEvent.setup();
+  open("/agents/a1");
+  await user.type(await screen.findByLabelText("Сообщение"), "Правь{Enter}");
+
+  expect(await screen.findByText("Правлю файл")).toBeDefined();
+  expect(screen.getByText("app.py")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Разрешить" })).toBeNull();
+});
+
+test("closed question is explained", async () => {
+  const events = EDIT.map((event) =>
+    event.type === "approval_requested"
+      ? { ...event, approval_id: "closed" }
+      : event,
+  );
+  serve({ agents: [LAWYER], events, open: true });
+  const user = userEvent.setup();
+  open("/agents/a1");
+  await user.type(await screen.findByLabelText("Сообщение"), "Правь{Enter}");
+
+  await user.click(await screen.findByRole("button", { name: "Разрешить" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Вопрос уже закрыт",
+  );
 });

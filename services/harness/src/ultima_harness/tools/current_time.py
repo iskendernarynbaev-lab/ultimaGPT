@@ -29,4 +29,5 @@ CURRENT_TIME = Tool(
     ),
     input_model=CurrentTimeInput,
     handler=get_current_time,
+    needs=frozenset(),
 )

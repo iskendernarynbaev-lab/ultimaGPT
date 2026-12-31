@@ -2,6 +2,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from ultima_harness.agent.prompts import FileAccess
+
 
 class ChatAttachment(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=255)]
@@ -22,6 +24,7 @@ class RunAgent(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=40)]
     instructions: Annotated[str, Field(max_length=4000)] = ""
     search_documents: bool
+    files: FileAccess = "none"
 
 
 class RunRequest(BaseModel):

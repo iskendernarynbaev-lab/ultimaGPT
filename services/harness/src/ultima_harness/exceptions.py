@@ -1,3 +1,6 @@
+from uuid import UUID
+
+
 class InvalidTokenError(Exception):
     def __init__(self) -> None:
         super().__init__("Token is missing, invalid or expired")
@@ -11,6 +14,13 @@ class ServiceError(Exception):
     """Ошибка сценария. По code клиент выбирает, что показать пользователю."""
 
     code: str
+
+
+class ApprovalNotFoundError(ServiceError):
+    code = "approval_not_found"
+
+    def __init__(self, approval_id: UUID) -> None:
+        super().__init__(f"Approval {approval_id} not found or already closed")
 
 
 class UnknownModelError(ServiceError):

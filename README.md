@@ -12,7 +12,8 @@ boundaries, database migrations, strict typing and tests.
 
 The long-term goal is a coding agent in the spirit of Claude Code. **Today it is a chat assistant with a
 working agent loop**: the model can already call tools, such as searching your
-Confluence pages, and use their results. It cannot read or change your files yet. See the [roadmap](#roadmap).
+Confluence pages or reading your project, and use their results. It can edit files after you approve each change, but
+cannot run commands yet. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -25,6 +26,8 @@ Confluence pages, and use their results. It cannot read or change your files yet
 - **Bring your own key.** The Claude key is checked with Anthropic, stored encrypted and never shown in full again.
 - **Your own agents.** Give an agent a name, a color, instructions and a model, decide whether it may search your
   documents, and chat with it. [See how it looks](#agents).
+- **Project files.** An agent can list, read and search the files of one project folder, and propose edits. You see
+  each change as a diff and allow or decline it. [How to turn it on](#project-files-optional).
 - **Tool calls.** The model's actions are visible in the conversation, with their input and result.
 - **Answers from your Confluence.** Connect your account, choose spaces, and the agent searches their pages and links to
   the ones it used. Each user searches only the pages they can see.
@@ -63,7 +66,7 @@ flowchart LR
     browser([Browser]) --> web["web<br/>nginx + React<br/>:3000"]
     web -->|"/api/auth, /api/users"| auth["auth<br/>accounts, tokens<br/>:8001"]
     web -->|"other /api"| api["api<br/>chats, messages, agents<br/>:8000"]
-    web -->|"/api/models, /api/keys"| harness["harness<br/>agent, models, keys<br/>:8002"]
+    web -->|"/api/models, /api/keys,<br/>/api/approvals, /api/workspace"| harness["harness<br/>agent, models, keys<br/>:8002"]
     web -->|"/api/sources"| rag["rag<br/>knowledge sources<br/>:8003"]
     api -->|"runs, SSE"| harness
     harness -->|search| rag
@@ -135,7 +138,9 @@ flowchart LR
 3. **Only allowed tools are offered.** Without document search, the model does not receive `search_documents` at all.
 4. **The loop** calls the model, runs the tools it asks for, and adds their results, until the model answers.
    Several tools in one step run at the same time.
-5. **Limits keep a run under control:** 20 model calls per run by default and 30 seconds per tool. A failed tool does not stop the
+5. **Changes wait for you.** Each tool declares the permissions it needs. Reading runs at once, but before writing the
+   run pauses, shows a diff and continues when you answer. No answer in 5 minutes means no.
+6. **Limits keep a run under control:** 20 model calls per run by default and 30 seconds per tool. A failed tool does not stop the
    run: the model sees the error and can try something else.
 
 Deleting an agent keeps its chats, and the usual assistant answers in them from then on.
@@ -188,6 +193,8 @@ loop does not change when a new one is added.
   without calling `auth`.
 - Provider keys are encrypted with AES-256-GCM and bound to their owner. They go from the browser straight to
   `harness`, so `api` never sees them.
+- Project files are available only to agents of administrators, because anyone can register. Tools cannot leave the
+  project folder, and skip `.env`, keys and `.git`. These checks are done by code, not by the prompt.
 - Model output is treated as untrusted: it is rendered as Markdown without raw HTML or external images.
 
 ## Tech stack
@@ -270,6 +277,15 @@ only `rag` can use it, and `rag` reads only the selected spaces. Disconnecting d
 
 Pages and vectors stay on your server. If Claude answers, the passages found are sent to Anthropic with the question.
 
+### Project files (optional)
+
+1. Set the full path to one folder in `.env`: `HARNESS_WORKSPACE_DIR=/Users/me/projects/my-app`.
+2. Make your account an administrator, then log out and log in again: `make grant-admin EMAIL=me@example.com`.
+3. Run `make up`, open an agent and choose **Read only** or **Read and edit** under **Project files**.
+
+The contents of the files an agent reads are sent to its model. With Claude they leave your computer, with a local model
+they do not. Keep the project under git, so that any change is easy to undo.
+
 ## Development
 
 Run each service in its own terminal, with automatic reload. `api` also needs the file storage: `make storage-up`.
@@ -316,8 +332,8 @@ Code comments and development rules are written in Russian.
 - [x] Web interface, accounts, model choice and personal keys
 - [x] Custom agents with their own instructions and model
 - [ ] Groups of agents that share a task
-- [ ] Read a project: list files, open them, search the code
-- [ ] Edit files, with a diff to approve before anything changes
+- [x] Read a project: list files, open them, search the code
+- [x] Edit files, with a diff to approve before anything changes
 - [ ] Run commands and tests in an isolated environment
 - [ ] Long tasks: planning, history compaction, project memory
 - [x] Search in Confluence pages (RAG)

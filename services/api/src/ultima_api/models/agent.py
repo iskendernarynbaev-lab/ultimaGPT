@@ -27,6 +27,8 @@ class Agent(Base):
     instructions: Mapped[str] = mapped_column(Text)
     model: Mapped[str] = mapped_column(String(AGENT_MODEL_MAX_LENGTH))
     search_documents: Mapped[bool]
+    # Доступ к файлам проекта: none, read или write. Проверяет и применяет его harness.
+    files: Mapped[str] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

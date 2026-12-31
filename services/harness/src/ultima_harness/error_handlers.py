@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from ultima_harness.exceptions import (
+    ApprovalNotFoundError,
     InvalidTokenError,
     KeyRejectedError,
     KeyRequiredError,
@@ -14,6 +15,7 @@ from ultima_harness.exceptions import (
 from ultima_harness.schemas.error import CodedErrorResponse, ErrorResponse
 
 STATUS_BY_ERROR: dict[type[ServiceError], int] = {
+    ApprovalNotFoundError: status.HTTP_404_NOT_FOUND,
     UnknownModelError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     KeyRejectedError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     KeyRequiredError: status.HTTP_409_CONFLICT,

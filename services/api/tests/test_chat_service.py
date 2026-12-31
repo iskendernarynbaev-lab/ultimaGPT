@@ -17,9 +17,18 @@ from ultima_api.config import load_database_settings
 from ultima_api.db.session import create_engine, create_session_factory
 from ultima_api.exceptions import ReplyInProgressError
 from ultima_api.harness.client import AgentProfile, HarnessClient, HistoryMessage
-from ultima_api.harness.events import HarnessEvent, RunFailed, TextDelta
+from ultima_api.harness.events import (
+    ApprovalRequested,
+    HarnessEvent,
+    RunFailed,
+    RunFinished,
+    TextDelta,
+    ToolStarted,
+    Usage,
+)
 from ultima_api.main import create_app
 from ultima_api.models import Conversation, Message, MessageStatus
+from ultima_api.services import chat as chat_module
 from ultima_api.services.chat import ChatService, Question, ReplyEvent
 
 pytestmark = pytest.mark.usefixtures("migrated_database")
@@ -46,6 +55,28 @@ class HangingHarness(HarnessClient):
             await asyncio.sleep(60)
         finally:
             self.closed = True
+
+
+class AskingHarness(HarnessClient):
+    """Спрашивает согласия и ждёт ответа дольше, чем длится сам ответ."""
+
+    def __init__(self, wait_seconds: float) -> None:
+        self._wait_seconds = wait_seconds
+
+    async def run(
+        self,
+        model: str,
+        history: Sequence[HistoryMessage],
+        access_token: str,
+        agent: AgentProfile | None = None,
+    ) -> AsyncGenerator[HarnessEvent]:
+        yield ToolStarted(tool_call_id="1", name="edit_file", input={})
+        yield ApprovalRequested(approval_id=uuid4(), tool_call_id="1", preview="+a")
+        await asyncio.sleep(self._wait_seconds)
+        usage = Usage(
+            input_tokens=1, output_tokens=1, cache_read_tokens=0, cache_write_tokens=0
+        )
+        yield RunFinished(stop_reason="end_turn", usage=usage)
 
 
 @asynccontextmanager
@@ -193,6 +224,38 @@ def test_hanging_run_fails_after_timeout() -> None:
     _run(scenario)
 
 
+@pytest.mark.parametrize(
+    ("limit", "status"),
+    [
+        (timedelta(minutes=1), MessageStatus.COMPLETED),
+        (timedelta(milliseconds=50), MessageStatus.FAILED),
+    ],
+    ids=["within-limit", "over-limit"],
+)
+def test_waiting_for_approval_does_not_spend_time_of_reply(
+    monkeypatch: pytest.MonkeyPatch, limit: timedelta, status: MessageStatus
+) -> None:
+    monkeypatch.setattr(chat_module, "APPROVALS_LIMIT", limit)
+
+    async def scenario(
+        sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
+    ) -> None:
+        service = ChatService(
+            sessions, AskingHarness(0.8), FakeStorage(), timedelta(milliseconds=300)
+        )
+
+        async with _reply(service, conversation_id) as stream:
+            async for _ in stream:
+                pass
+
+        answer = await _last(service, conversation_id)
+        assert answer.status is status
+        # Изменение остаётся в истории: видно, о чём спрашивали.
+        assert answer.tool_calls[0]["preview"] == "+a"
+
+    _run(scenario)
+
+
 def test_second_question_waits_for_first_answer() -> None:
     async def scenario(
         sessions: async_sessionmaker[AsyncSession], conversation_id: UUID
@@ -234,7 +297,7 @@ def test_reply_left_by_crashed_service_does_not_block_conversation() -> None:
             )
             await session.flush()
             await session.execute(
-                update(Message).values(created_at=func.now() - timedelta(minutes=3))
+                update(Message).values(created_at=func.now() - timedelta(hours=1))
             )
             await session.commit()
         harness = FakeHarness()

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
@@ -13,14 +14,20 @@ ISSUER = "ultima-auth"
 AUDIENCE = "ultima"
 
 
+@dataclass(frozen=True, slots=True)
+class CurrentUser:
+    id: UUID
+    is_admin: bool
+
+
 class AccessTokenVerifier:
     """Проверяет токены открытым ключом, не обращаясь к сервису auth."""
 
     def __init__(self, public_key: Ed25519PublicKey) -> None:
         self._public_key = public_key
 
-    def verify(self, token: str) -> UUID:
-        """Вернуть id пользователя или бросить InvalidTokenError."""
+    def verify(self, token: str) -> CurrentUser:
+        """Вернуть пользователя или бросить InvalidTokenError."""
         try:
             claims = jwt.decode(
                 token,
@@ -30,7 +37,7 @@ class AccessTokenVerifier:
                 issuer=ISSUER,
                 options={"require": ["exp", "sub"]},
             )
-            return UUID(claims["sub"])
+            return CurrentUser(UUID(claims["sub"]), claims.get("role") == "admin")
         except (jwt.InvalidTokenError, ValueError) as error:
             raise InvalidTokenError from error
 

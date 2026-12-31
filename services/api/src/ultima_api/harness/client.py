@@ -32,6 +32,7 @@ class AgentProfile(TypedDict):
     name: str
     instructions: str
     search_documents: bool
+    files: str
 
 
 class _Refusal(BaseModel):

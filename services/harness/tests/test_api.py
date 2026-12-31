@@ -1,7 +1,11 @@
-from typing import Any
+from pathlib import Path
+from typing import Any, cast
+from uuid import uuid4
 
 import pytest
+from conftest import Authorize
 from fake_providers import FakeProviders
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 RUN = {"model": "qwen-local", "messages": [{"role": "user", "content": "Привет"}]}
@@ -9,6 +13,11 @@ RUN = {"model": "qwen-local", "messages": [{"role": "user", "content": "Прив
 
 def test_health_returns_ok(anonymous_client: TestClient) -> None:
     assert anonymous_client.get("/health").json() == {"status": "ok"}
+
+
+def _fill(path: str) -> str:
+    path = path.replace("{provider}", "anthropic")
+    return path.replace("{approval_id}", str(uuid4()))
 
 
 def test_every_endpoint_except_health_requires_token(
@@ -21,9 +30,7 @@ def test_every_endpoint_except_health_requires_token(
         path
         for path, methods in paths.items()
         for method in methods
-        if anonymous_client.request(
-            method.upper(), path.replace("{provider}", "anthropic"), json=RUN
-        ).status_code
+        if anonymous_client.request(method.upper(), _fill(path), json=RUN).status_code
         != 401
     }
 
@@ -81,6 +88,73 @@ def test_agent_gets_only_its_tools(
     assert [tool["function"]["name"] for tool in sent["tools"]] == tools
     name = agent["name"] if agent else "ultimaGPT"
     assert sent["messages"][0]["content"].startswith(f"You are {name},")
+
+
+FILE_TOOLS = ["list_files", "read_file", "search_files"]
+
+
+@pytest.fixture
+def workspace_client(client: TestClient, tmp_path: Path) -> TestClient:
+    cast("FastAPI", client.app).state.workspace = tmp_path
+    return client
+
+
+def _run_with_files(client: TestClient, files: str, headers: dict[str, str]) -> None:
+    agent = {"name": "Юрист", "search_documents": False, "files": files}
+    client.post("/runs", json={**RUN, "agent": agent}, headers=headers)
+
+
+@pytest.mark.parametrize(
+    ("files", "tools"),
+    [
+        ("none", []),
+        ("read", FILE_TOOLS),
+        ("write", [*FILE_TOOLS, "edit_file", "create_file"]),
+    ],
+)
+def test_agent_of_admin_gets_file_tools_by_its_access(
+    workspace_client: TestClient,
+    providers: FakeProviders,
+    authorize: Authorize,
+    files: str,
+    tools: list[str],
+) -> None:
+    headers = authorize(uuid4(), "admin")
+
+    _run_with_files(workspace_client, files, headers)
+
+    sent = providers.last_local_request
+    names = [tool["function"]["name"] for tool in sent["tools"]]
+    assert names == ["get_current_time", *tools]
+    assert ("project" in sent["messages"][0]["content"]) == bool(tools)
+    response = workspace_client.get("/workspace", headers=headers)
+    assert response.json() == {"status": "ready"}
+
+
+def test_other_users_do_not_get_project_files(
+    workspace_client: TestClient, providers: FakeProviders, authorize: Authorize
+) -> None:
+    headers = authorize(uuid4())
+
+    _run_with_files(workspace_client, "write", headers)
+
+    assert len(providers.last_local_request["tools"]) == 1
+    response = workspace_client.get("/workspace", headers=headers)
+    assert response.json() == {"status": "admin_only"}
+
+
+def test_files_are_off_without_configured_folder(
+    client: TestClient, authorize: Authorize
+) -> None:
+    response = client.get("/workspace", headers=authorize(uuid4(), "admin"))
+
+    assert response.json() == {"status": "off"}
+
+
+def test_answer_to_unknown_approval_is_rejected(client: TestClient) -> None:
+    response = client.post(f"/approvals/{uuid4()}", json={"allowed": True})
+
+    assert response.status_code == 404
 
 
 def test_unknown_model_is_rejected_before_stream(client: TestClient) -> None:

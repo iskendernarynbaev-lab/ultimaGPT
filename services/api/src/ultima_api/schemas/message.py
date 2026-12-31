@@ -65,6 +65,8 @@ class ToolCallResponse(BaseModel):
     # null, если ответ прервали раньше, чем инструмент закончил.
     output: str | None
     is_error: bool
+    # Изменение, о котором спросили пользователя, в формате unified diff.
+    preview: str | None = None
 
 
 class MessageResponse(BaseModel):

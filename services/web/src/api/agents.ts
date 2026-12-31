@@ -4,6 +4,9 @@ import { request } from "./session";
 const PATH = "/api/agents";
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
+/** Файлы проекта. write включает чтение, каждую правку подтверждает человек. */
+export type FileAccess = "none" | "read" | "write";
+
 export interface AgentSettings {
   name: string;
   color: AgentColor;
@@ -11,6 +14,7 @@ export interface AgentSettings {
   /** id модели из каталога. */
   model: string;
   search_documents: boolean;
+  files: FileAccess;
 }
 
 export interface Agent extends AgentSettings {

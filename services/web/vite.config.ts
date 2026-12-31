@@ -15,7 +15,7 @@ export default defineConfig({
         target: "http://127.0.0.1:8001",
         rewrite: withoutPrefix,
       },
-      "^/api/(models|keys)(/|$)": {
+      "^/api/(models|keys|approvals|workspace)(/|$)": {
         target: "http://127.0.0.1:8002",
         rewrite: withoutPrefix,
       },

@@ -24,6 +24,7 @@ from ultima_api.harness.client import (
     HistoryMessage,
 )
 from ultima_api.harness.events import (
+    ApprovalRequested,
     HarnessEvent,
     RunFailed,
     RunFinished,
@@ -46,6 +47,8 @@ HISTORY_LIMIT = 200
 SAVE_TIMEOUT_SECONDS = 10
 # Запас сверх лимита запуска, после которого ответ точно никто не пишет.
 ABANDONED_MARGIN = timedelta(minutes=1)
+# Пока человек решает, время ответа не идёт. Но не дольше этого за весь ответ.
+APPROVALS_LIMIT = timedelta(minutes=15)
 PARALLEL_FILE_READS = 10
 LOST_FILE = "(The content of this file is no longer available.)"
 DELETED_FILE = "(The user has deleted this file, its content is not available.)"
@@ -114,18 +117,48 @@ class _Draft:
                         "is_error": False,
                     }
                 )
+            case ApprovalRequested(tool_call_id=call_id, preview=preview):
+                self._update_call(call_id, preview=preview)
             case ToolFinished(tool_call_id=call_id, output=output, is_error=is_error):
-                # С конца: некоторые серверы повторяют id в разных шагах.
-                for call in reversed(self.tool_calls):
-                    if call["id"] == call_id:
-                        call.update(output=output, is_error=is_error)
-                        break
+                self._update_call(call_id, output=output, is_error=is_error)
             case RunFinished(stop_reason=stop_reason, usage=usage):
                 self.status = MessageStatus.COMPLETED
                 self.stop_reason = stop_reason
                 self.usage = usage
             case RunFailed():
                 self.status = MessageStatus.FAILED
+
+    def _update_call(self, call_id: str, **changes: Any) -> None:
+        # С конца: некоторые серверы повторяют id в разных шагах.
+        for call in reversed(self.tool_calls):
+            if call["id"] == call_id:
+                call.update(changes)
+                break
+
+
+class _Deadline:
+    """Срок ответа. Ожидание человека в него не входит, но тоже ограничено."""
+
+    def __init__(self, run_timeout: timedelta) -> None:
+        self._now = asyncio.get_running_loop().time
+        self._end = self._now() + run_timeout.total_seconds()
+        self._pause_left = APPROVALS_LIMIT.total_seconds()
+        self._paused_at: float | None = None
+
+    @property
+    def at(self) -> float:
+        return self._end + (self._pause_left if self._paused_at is not None else 0)
+
+    def pause(self) -> None:
+        self._paused_at = self._now()
+
+    def resume(self) -> None:
+        if self._paused_at is None:
+            return
+        waited = min(self._now() - self._paused_at, self._pause_left)
+        self._end += waited
+        self._pause_left -= waited
+        self._paused_at = None
 
 
 class ChatService:
@@ -235,7 +268,8 @@ class ChatService:
             if conversation is None:
                 raise ConversationNotFoundError(conversation_id)
             await messages.fail_abandoned(
-                conversation_id, age=self._run_timeout + ABANDONED_MARGIN
+                conversation_id,
+                age=self._run_timeout + APPROVALS_LIMIT + ABANDONED_MARGIN,
             )
             if await messages.has_running(conversation_id):
                 raise ReplyInProgressError(conversation_id)
@@ -307,10 +341,10 @@ class ChatService:
         self, draft: _Draft, access_token: str
     ) -> AsyncGenerator[ReplyEvent]:
         yield draft.started
-        deadline = asyncio.get_running_loop().time() + self._run_timeout.total_seconds()
+        deadline = _Deadline(self._run_timeout)
         final: RunFinished | RunFailed | None = None
         try:
-            async with asyncio.timeout_at(deadline):
+            async with asyncio.timeout_at(deadline.at):
                 history = _to_history(draft.messages, await self._read_files(draft))
             async with aclosing(
                 self._harness.run(draft.model, history, access_token, draft.agent)
@@ -318,8 +352,11 @@ class ChatService:
                 while final is None:
                     # Лимит на ожидание события, а не на весь цикл: внутри
                     # asyncio.timeout нельзя делать yield.
-                    async with asyncio.timeout_at(deadline):
+                    async with asyncio.timeout_at(deadline.at):
                         event = await anext(events)
+                    deadline.resume()
+                    if isinstance(event, ApprovalRequested):
+                        deadline.pause()
                     draft.apply(event)
                     if isinstance(event, RunFinished | RunFailed):
                         final = event
@@ -362,6 +399,7 @@ def _to_profile(agent: Agent) -> AgentProfile:
         "name": agent.name,
         "instructions": agent.instructions,
         "search_documents": agent.search_documents,
+        "files": agent.files,
     }
 
 
