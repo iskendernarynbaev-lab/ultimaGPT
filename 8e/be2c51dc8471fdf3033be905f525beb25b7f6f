@@ -1,0 +1,152 @@
+services/harness/tests/scripted_model.py
+  s_2f23e07c7599f1::t_ed85430daf31ed 39,49
+services/web/src/agents/fur.ts
+  s_2f23e07c7599f1::t_ca57bd913b8625 45-46,70,77,81,83,101,105,178-180
+  s_2f23e07c7599f1::t_3b51a07508f99c 1-2,4-6,10-30,32-38,40-44,49-60,63-64,66-69,71-76,78-80,82,85-87,89-100,102-104,106-120,122-134,136-142,144-146,148-177,181-215
+  s_2f23e07c7599f1::t_2711b0bf7f7a33 7-9,31,39,84,135,143,147
+  s_2f23e07c7599f1::t_5e8749d130ff87 3,47,61-62
+  s_2f23e07c7599f1::t_ded5160a36ade8 88
+  s_2f23e07c7599f1::t_1d8546a6e16d7d 48,65
+  s_2f23e07c7599f1::t_17441928ebcd76 121
+services/api/src/ultima_api/main.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 25-32,109
+services/harness/src/ultima_harness/agent/runner.py
+  s_2f23e07c7599f1::t_1423e72529e87f 32,35,66
+services/web/src/components/Composer.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 19-24,41-42,63-65,150-154,226-231
+services/api/src/ultima_api/repositories/agent.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 1-34
+services/api/src/ultima_api/routers/conversations.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 21-24,31
+services/web/src/components/ModelNote.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 7-8,12,27-30
+services/web/src/components/useAgents.ts
+  s_2f23e07c7599f1::t_ebda7fca6e746f 1-67
+services/api/src/ultima_api/routers/agents.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 1-62
+services/api/src/ultima_api/schemas/agent.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 1-50
+services/web/src/api/chat.ts
+  s_2f23e07c7599f1::t_ebda7fca6e746f 35-38,42
+services/api/tests/test_agents.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 1-164
+services/web/src/components/AgentCreator.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 4,7,10,15-21,24-30,36,38-52,59,63-64,75-80,83-86,104
+  s_2f23e07c7599f1::t_8d4ba8c2a1c2f9 1-3,5-6,8-9,11-14,22-23,31-35,37,53-58,60-62,65-74,81-82,87-103,105-143
+services/api/src/ultima_api/models/__init__.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 3,14
+services/api/tests/conftest.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 24,128
+services/web/src/api/agents.ts
+  s_2f23e07c7599f1::t_ebda7fca6e746f 1-39
+services/web/src/components/AgentAvatar.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 1-16
+services/web/src/components/Sidebar.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 4,9,15,61-62,76-81,83-87,89-123
+  s_2f23e07c7599f1::t_8d4ba8c2a1c2f9 1,3,63
+services/api/src/ultima_api/services/conversation.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 7,9,25,31,34-39
+services/api/src/ultima_api/exceptions.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 29-33
+services/api/src/ultima_api/models/conversation.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 4,8,24-27
+services/harness/tests/test_prompts.py
+  s_2f23e07c7599f1::t_ed85430daf31ed 1-6,27-47
+services/api/src/ultima_api/models/agent.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 1-32
+services/api/src/ultima_api/schemas/conversation.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 17-18,26
+services/web/src/components/Creature.tsx
+  s_2f23e07c7599f1::t_3b51a07508f99c 1-181,183-210
+  s_2f23e07c7599f1::t_2711b0bf7f7a33 182
+services/web/src/agents.test.tsx
+  s_2f23e07c7599f1::t_8d4ba8c2a1c2f9 112
+  s_2f23e07c7599f1::t_e83217f2caf974 2-6,8-13,15-17,27-36,51-53,86,88-95,102,104-106,108-109,111,113-121,123-131,134-136,141,150-152,154-157,159-161,248
+  s_2f23e07c7599f1::t_17441928ebcd76 158
+  s_2f23e07c7599f1::t_ebda7fca6e746f 1,7,14,18-26,37-50,54-85,87,96-101,103,107,110,122,132-133,137-140,142-149,153,162-247
+services/harness/tests/fake_providers.py
+  s_2f23e07c7599f1::t_1423e72529e87f 3-5,22,54,56
+services/api/src/ultima_api/dependencies.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 10,14,56,66-70
+  s_2f23e07c7599f1::t_93c6294a9ee67a 71-72
+services/web/src/api/types.ts
+  s_2f23e07c7599f1::t_ebda7fca6e746f 9-10
+services/web/src/testing.ts
+  s_2f23e07c7599f1::t_e83217f2caf974 102-114
+services/api/tests/test_chat_service.py
+  s_2f23e07c7599f1::t_ed85430daf31ed 19,38-42
+services/web/src/chat/models.ts
+  s_2f23e07c7599f1::t_ebda7fca6e746f 52-60
+services/web/src/components/AgentPages.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 1-99
+README.md
+  s_2f23e07c7599f1::t_30d93ef0f9735e 26-27,48,88,255,272-273
+services/harness/tests/test_runner.py
+  s_2f23e07c7599f1::t_ed85430daf31ed 47,64-69
+  s_2f23e07c7599f1::t_d8690077f7c0c2 70-71
+services/web/src/components/Chat.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 8-9,15,24-25,29,87-95,148
+services/harness/src/ultima_harness/dependencies.py
+  s_2f23e07c7599f1::t_1423e72529e87f 1,7,12,15,42-44,47-59
+services/harness/tests/test_api.py
+  s_2f23e07c7599f1::t_1423e72529e87f 60-85
+services/web/src/i18n/en.ts
+  s_2f23e07c7599f1::t_ebda7fca6e746f 89-108,111,269-271
+  s_2f23e07c7599f1::t_8d4ba8c2a1c2f9 88,109-110,112-130
+services/web/src/components/AgentList.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 1-80
+services/web/src/agents/colors.ts
+  s_2f23e07c7599f1::t_3b51a07508f99c 1-19
+docs/ideas.md
+  s_2f23e07c7599f1::t_c8fd3417f6071c 1-71
+CLAUDE.md
+  s_2f23e07c7599f1::t_fd3ab875e94684 39,118-124
+  s_2f23e07c7599f1::t_ebda7fca6e746f 56
+  s_2f23e07c7599f1::t_c8fd3417f6071c 9-10
+  s_2f23e07c7599f1::t_ae5640c56e1036 125
+services/web/src/components/Workspace.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 19,26,44-45,84-85,88,94,96,135,146,161,170-171
+  s_2f23e07c7599f1::t_8d4ba8c2a1c2f9 82-83,86
+services/web/src/i18n/ru.ts
+  s_2f23e07c7599f1::t_ebda7fca6e746f 100-118,121,292-294
+  s_2f23e07c7599f1::t_8d4ba8c2a1c2f9 99,119-120,122-140
+services/web/src/styles.css
+  s_2f23e07c7599f1::t_ca57bd913b8625 1868-1869
+  s_2f23e07c7599f1::t_2711b0bf7f7a33 2448-2451,2455
+  s_2f23e07c7599f1::t_03d222b57ad97d 2213
+  s_2f23e07c7599f1::t_8d4ba8c2a1c2f9 1825-1867,1870-1932,1934-2186,2365-2366,2429-2447,2452-2454
+  s_2f23e07c7599f1::t_ebda7fca6e746f 1933,2187-2212,2214-2364
+  s_2f23e07c7599f1::t_ea956ba47fa4da 2456
+services/api/migrations/versions/20261231_1400_add_agents.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 1-72
+services/api/src/ultima_api/services/agent.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 1-68
+services/api/src/ultima_api/harness/client.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 29-36,58-62,69
+services/api/src/ultima_api/services/chat.py
+  s_2f23e07c7599f1::t_fdff276e0bdbef 20-25,35-36,72,89,243-249,272,284,316,360-365
+  s_2f23e07c7599f1::t_373d86c13cb074 366-367
+services/harness/src/ultima_harness/schemas/run.py
+  s_2f23e07c7599f1::t_1423e72529e87f 19-26,33-34
+services/harness/src/ultima_harness/agent/prompts.py
+  s_2f23e07c7599f1::t_1423e72529e87f 5-8,13-15,23-49
+  s_2f23e07c7599f1::t_15d62cc04ff2e5 50
+services/web/src/components/AgentHome.tsx
+  s_2f23e07c7599f1::t_ebda7fca6e746f 1-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ebe2c51dc8471fdf3033be905f525beb25b7f6f",
+  "prompts": {},
+  "sessions": {
+    "s_2f23e07c7599f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09deaee4-27c7-4309-99ce-047ab999ab53",
+        "model": "unknown"
+      },
+      "human_author": "iskendernarynbaev-lab <iskender.narynbaev@gmail.com>"
+    }
+  }
+}
