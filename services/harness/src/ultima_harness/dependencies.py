@@ -10,26 +10,38 @@ from ultima_harness.llm.catalog import ModelCatalog
 from ultima_harness.llm.factory import LanguageModelFactory
 from ultima_harness.security.tokens import AccessTokenVerifier
 from ultima_harness.services.key import KeyService
+from ultima_harness.tools.base import ToolRegistry
+from ultima_harness.tools.current_time import CURRENT_TIME
+from ultima_harness.tools.search_documents import create_search_documents
 
 # auto_error=False: ответ об ошибке формируем сами, одинаково для всех случаев.
 bearer = HTTPBearer(auto_error=False)
 
 
-def get_current_user_id(
-    request: Request,
+def get_access_token(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-) -> UUID:
+) -> str:
     if credentials is None:
         raise InvalidTokenError
+    return credentials.credentials
+
+
+AccessTokenDep = Annotated[str, Depends(get_access_token)]
+
+
+def get_current_user_id(request: Request, access_token: AccessTokenDep) -> UUID:
     verifier: AccessTokenVerifier = request.app.state.token_verifier
-    return verifier.verify(credentials.credentials)
+    return verifier.verify(access_token)
 
 
 CurrentUserIdDep = Annotated[UUID, Depends(get_current_user_id)]
 
 
-def get_agent_runner(request: Request) -> AgentRunner:
-    return request.app.state.agent_runner
+def get_agent_runner(request: Request, access_token: AccessTokenDep) -> AgentRunner:
+    """Свой набор инструментов на запуск: поиск идёт от имени этого пользователя."""
+    state = request.app.state
+    tools = [CURRENT_TIME, create_search_documents(state.rag, access_token)]
+    return AgentRunner(tools=ToolRegistry(tools), max_turns=state.max_turns)
 
 
 AgentRunnerDep = Annotated[AgentRunner, Depends(get_agent_runner)]

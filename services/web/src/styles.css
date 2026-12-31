@@ -1206,6 +1206,43 @@ li.current .delete,
   color: var(--muted);
 }
 
+.message-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.message-sources ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.message-sources a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.message-sources a:hover {
+  background: var(--surface-raised);
+}
+
+.message-sources svg {
+  flex: none;
+}
+
 .thinking {
   display: flex;
   align-items: center;
@@ -1756,6 +1793,33 @@ li.current .delete,
   margin-top: 12px;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+.source-actions > [role="status"] {
+  margin-left: auto;
+}
+
+.source-refresh {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+
+.source-refresh:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.source-refresh:disabled {
+  opacity: 0.5;
+}
+
+.settings-item .sync-pending {
+  color: var(--pale);
+}
+
+.settings-item .sync-failed {
+  color: #ff9a93;
 }
 
 /* Узкий экран: список диалогов выезжает поверх чата. */

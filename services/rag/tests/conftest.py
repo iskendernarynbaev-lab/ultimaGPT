@@ -12,6 +12,7 @@ from alembic.config import Config
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fake_atlassian import FakeAtlassian
+from fake_embeddings import FakeEmbeddings
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
@@ -21,10 +22,11 @@ from testcontainers.community.postgres import PostgresContainer
 from ultima_rag.config import load_database_settings
 from ultima_rag.main import create_app
 from ultima_rag.models import ConfluenceConnection
+from ultima_rag.resources import Resources
 from ultima_rag.security.encryption import generate_master_key
 
 # Самая старая поддерживаемая версия: на новых то же самое работает.
-POSTGRES_IMAGE = "postgres:16-alpine"
+POSTGRES_IMAGE = "pgvector/pgvector:pg16"
 ALEMBIC_INI = Path(__file__).parents[1] / "alembic.ini"
 
 type Authorize = Callable[[UUID], dict[str, str]]
@@ -105,8 +107,31 @@ def client(anonymous_client: TestClient, authorize: Authorize) -> TestClient:
 def atlassian(anonymous_client: TestClient) -> FakeAtlassian:
     """Подменяет сеть до Atlassian: настоящий в тестах не вызывается."""
     fake = FakeAtlassian()
-    cast("FastAPI", anonymous_client.app).state.confluence = fake.client()
+    cast("FastAPI", anonymous_client.app).state.resources.confluence = fake.client()
     return fake
+
+
+@pytest.fixture
+def embeddings(anonymous_client: TestClient) -> FakeEmbeddings:
+    """Подменяет модель эмбеддингов."""
+    fake = FakeEmbeddings()
+    cast("FastAPI", anonymous_client.app).state.resources.embeddings = fake.client()
+    return fake
+
+
+@pytest.fixture
+def sync(
+    anonymous_client: TestClient, atlassian: FakeAtlassian, embeddings: FakeEmbeddings
+) -> Callable[[], bool]:
+    """Один шаг воркера: загрузить раздел из очереди."""
+
+    def run() -> bool:
+        resources: Resources = cast("FastAPI", anonymous_client.app).state.resources
+        portal = anonymous_client.portal
+        assert portal is not None
+        return portal.call(resources.create_sync_service().sync_next)
+
+    return run
 
 
 async def _delete_all_rows() -> None:

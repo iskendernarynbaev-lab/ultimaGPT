@@ -30,6 +30,29 @@ class ConfluenceUnavailableError(ServiceError):
         super().__init__("Atlassian is unavailable, try again later")
 
 
+class SpaceUnavailableError(ServiceError):
+    """Раздел удалён, в архиве или больше не виден пользователю."""
+
+    code = "space_unavailable"
+
+    def __init__(self) -> None:
+        super().__init__("Space does not exist or is not visible to the user")
+
+
+class PageUnavailableError(ServiceError):
+    code = "page_unavailable"
+
+    def __init__(self) -> None:
+        super().__init__("Page does not exist or is not visible to the user")
+
+
+class EmbeddingsUnavailableError(ServiceError):
+    code = "embeddings_unavailable"
+
+    def __init__(self) -> None:
+        super().__init__("Embedding model is unavailable, try again later")
+
+
 class NoSitesError(ServiceError):
     code = "no_confluence_sites"
 

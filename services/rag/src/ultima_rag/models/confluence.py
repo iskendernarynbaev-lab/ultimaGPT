@@ -37,6 +37,15 @@ class ConfluenceSpace(Base):
     space_id: Mapped[str] = mapped_column(String(100), primary_key=True)
     key: Mapped[str] = mapped_column(String(255))
     name: Mapped[str] = mapped_column(Text)
+    # Очередь фоновой загрузки, см. SyncRepository.
+    next_sync_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    # Раздел занят воркером до этого времени. Если воркер упал, срок просто выйдет.
+    syncing_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Код последней неудачи, null – последняя загрузка удалась.
+    sync_error: Mapped[str | None] = mapped_column(String(50))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

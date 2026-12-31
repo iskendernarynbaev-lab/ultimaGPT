@@ -50,6 +50,18 @@ class EncryptionSettings(BaseSettings):
     master_key_file: Path = Path(".secrets/rag_master.key")
 
 
+class EmbeddingSettings(BaseSettings):
+    """Сервер эмбеддингов с API OpenAI. По умолчанию Ollama на этом компьютере."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="EMBEDDINGS_", env_file=".env", env_ignore_empty=True, extra="ignore"
+    )
+
+    base_url: str = "http://127.0.0.1:11434/v1"
+    # Другая модель заново обработает все страницы. Размер вектора должен быть 1024.
+    model: str = "bge-m3"
+
+
 class AtlassianSettings(BaseSettings):
     """Приложение Atlassian. С пустыми значениями Confluence не подключить."""
 

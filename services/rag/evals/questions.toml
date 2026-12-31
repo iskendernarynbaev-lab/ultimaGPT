@@ -1,0 +1,265 @@
+# Вопросы к учебным страницам. answer – слова, которые должны быть в найденном куске.
+
+[[questions]]
+page = "vacation"
+query = "сколько дней отдыхать можно в год"
+answer = "28 календарных"
+
+[[questions]]
+page = "vacation"
+query = "сгорят ли мои неотгулянные дни"
+answer = "31 марта"
+
+[[questions]]
+page = "vacation"
+query = "за сколько времени предупреждать об отпуске"
+answer = "две недели"
+
+[[questions]]
+page = "vacation"
+query = "заболел, нужна ли справка от врача"
+answer = "без справки"
+
+[[questions]]
+page = "vacation"
+query = "когда придут отпускные"
+answer = "за три рабочих дня"
+
+[[questions]]
+page = "remote"
+query = "можно ли поработать месяц из Турции"
+answer = "60 дней"
+
+[[questions]]
+page = "remote"
+query = "в какой день всем надо быть в офисе"
+answer = "среда"
+
+[[questions]]
+page = "remote"
+query = "вернут ли деньги за кресло домой"
+answer = "25 000"
+
+[[questions]]
+page = "oncall"
+query = "как быстро надо ответить на сигнал ночью"
+answer = "5 минут"
+
+[[questions]]
+page = "oncall"
+query = "что такое SEV2"
+answer = "SEV2 |"
+
+[[questions]]
+page = "oncall"
+query = "сколько платят за неделю дежурства"
+answer = "12 000"
+
+[[questions]]
+page = "deploy"
+query = "можно ли релизиться в пятницу"
+answer = "В пятницу"
+
+[[questions]]
+page = "deploy"
+query = "как вернуть предыдущую версию сервиса"
+answer = "orbita rollback"
+
+[[questions]]
+page = "deploy"
+query = "когда можно удалить колонку из таблицы"
+answer = "через один релиз"
+
+[[questions]]
+page = "payment-errors"
+query = "PAY-4021"
+answer = "PAY-4021 |"
+
+[[questions]]
+page = "payment-errors"
+query = "что делать с ошибкой PAY-3007"
+answer = "PAY-3007 |"
+
+[[questions]]
+page = "payment-errors"
+query = "банк-партнёр лежит, как перейти на другой"
+answer = "payments.backup_channel"
+
+[[questions]]
+page = "payment-errors"
+query = "сколько раз повторять неудачный платёж"
+answer = "не больше трёх раз"
+
+[[questions]]
+page = "backup"
+query = "сколько данных потеряем, если база сломается"
+answer = "последние пять минут"
+
+[[questions]]
+page = "backup"
+query = "как поднять базу на вчерашнее время"
+answer = "orbita db restore"
+
+[[questions]]
+page = "backup"
+query = "сколько хранятся бэкапы"
+answer = "30 дней"
+
+[[questions]]
+page = "onboarding"
+query = "может ли стажёр дежурить на испытательном"
+answer = "Дежурить в это время нельзя"
+
+[[questions]]
+page = "onboarding"
+query = "куда писать, если не работает почта"
+answer = "#help-it"
+
+[[questions]]
+page = "access"
+query = "у меня украли ноутбук"
+answer = "911"
+
+[[questions]]
+page = "access"
+query = "впн подключился, но сайты не грузятся"
+answer = "10.20.0.53"
+
+[[questions]]
+page = "access"
+query = "на сколько дают доступ к проду"
+answer = "8 часов"
+
+[[questions]]
+page = "review"
+query = "сколько человек должны посмотреть код"
+answer = "двое"
+
+[[questions]]
+page = "review"
+query = "какой длины может быть пулл-реквест"
+answer = "400 строк"
+
+[[questions]]
+page = "expenses"
+query = "лимит на отель в другой стране"
+answer = "120 долларов"
+
+[[questions]]
+page = "expenses"
+query = "оплатят ли мне конференцию"
+answer = "60 000"
+
+[[questions]]
+page = "postmortem-may"
+query = "почему с клиентов сняли деньги два раза"
+answer = "новый ключ идемпотентности"
+
+[[questions]]
+page = "postmortem-may"
+query = "сколько человек пострадало от инцидента в мае"
+answer = "312"
+
+[[questions]]
+page = "flags"
+query = "сколько может жить временный флаг"
+answer = "60 дней"
+
+[[questions]]
+page = "flags"
+query = "кто может включить фичу в продакшне"
+answer = "владелец флага"
+
+[[questions]]
+page = "api-limits"
+query = "how many requests per minute can I send"
+answer = "600 requests"
+
+[[questions]]
+page = "api-limits"
+query = "какой лимит запросов у публичного API"
+answer = "600 requests"
+
+[[questions]]
+page = "api-limits"
+query = "когда перестанет работать вторая версия API"
+answer = "1 March 2027"
+
+[[questions]]
+page = "api-limits"
+query = "проверка подписи вебхука"
+answer = "X-Orbita-Signature"
+
+# Точные названия и коды: слабое место векторов.
+
+[[questions]]
+page = "payment-errors"
+query = "PAY-2010"
+answer = "PAY-2010 |"
+exact = true
+
+[[questions]]
+page = "payment-errors"
+query = "PAY-4022 что это"
+answer = "PAY-4022 |"
+exact = true
+
+[[questions]]
+page = "access"
+query = "10.20.0.53"
+answer = "10.20.0.53"
+exact = true
+
+[[questions]]
+page = "api-limits"
+query = "X-Orbita-Signature"
+answer = "X-Orbita-Signature"
+exact = true
+
+[[questions]]
+page = "flags"
+query = "search.new_ranking"
+answer = "search.new_ranking"
+exact = true
+
+[[questions]]
+page = "onboarding"
+query = "good-first"
+answer = "good-first"
+exact = true
+
+[[questions]]
+page = "backup"
+query = "метка restore"
+answer = "restore"
+exact = true
+
+[[questions]]
+page = "api-limits"
+query = "Retry-After"
+answer = "Retry-After"
+exact = true
+
+[[questions]]
+page = "access"
+query = "добавочный 911"
+answer = "911"
+exact = true
+
+[[questions]]
+page = "postmortem-may"
+query = "Мээрим"
+answer = "Мээрим"
+exact = true
+
+[[questions]]
+page = "access"
+query = "Ключник"
+answer = "Ключник"
+exact = true
+
+[[questions]]
+page = "expenses"
+query = "Авансы"
+answer = "Авансы"
+exact = true

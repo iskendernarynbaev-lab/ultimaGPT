@@ -6,10 +6,13 @@ from ultima_rag.exceptions import (
     ConfluenceDisabledError,
     ConfluenceRejectedError,
     ConfluenceUnavailableError,
+    EmbeddingsUnavailableError,
     InvalidTokenError,
     NoSitesError,
+    PageUnavailableError,
     ReconnectRequiredError,
     ServiceError,
+    SpaceUnavailableError,
     UnknownSpaceError,
 )
 from ultima_rag.schemas.error import CodedErrorResponse, ErrorResponse
@@ -18,6 +21,9 @@ STATUS_BY_ERROR: dict[type[ServiceError], int] = {
     ConfluenceDisabledError: status.HTTP_404_NOT_FOUND,
     ConfluenceRejectedError: status.HTTP_400_BAD_REQUEST,
     ConfluenceUnavailableError: status.HTTP_502_BAD_GATEWAY,
+    EmbeddingsUnavailableError: status.HTTP_502_BAD_GATEWAY,
+    PageUnavailableError: status.HTTP_404_NOT_FOUND,
+    SpaceUnavailableError: status.HTTP_404_NOT_FOUND,
     NoSitesError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     # Не 401: он означал бы, что закончилась сессия в самом ultimaGPT.
     ReconnectRequiredError: status.HTTP_409_CONFLICT,

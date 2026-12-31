@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, status
 
-from ultima_harness.agent.runner import AgentRunner
 from ultima_harness.config import (
     AuthSettings,
     EncryptionSettings,
@@ -17,12 +16,11 @@ from ultima_harness.dependencies import get_current_user_id
 from ultima_harness.error_handlers import register_error_handlers
 from ultima_harness.llm.catalog import load_catalog
 from ultima_harness.llm.factory import open_model_factory
+from ultima_harness.rag import open_rag_client
 from ultima_harness.routers import health, keys, models, runs
 from ultima_harness.schemas.error import ErrorResponse
 from ultima_harness.security.encryption import Cipher, load_master_key
 from ultima_harness.security.tokens import AccessTokenVerifier, load_public_key
-from ultima_harness.tools.base import ToolRegistry
-from ultima_harness.tools.current_time import CURRENT_TIME
 
 
 @asynccontextmanager
@@ -31,14 +29,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     app.state.token_verifier = AccessTokenVerifier(public_key)
     app.state.cipher = Cipher(load_master_key(EncryptionSettings().master_key_file))
     app.state.catalog = load_catalog()
-    app.state.agent_runner = AgentRunner(
-        tools=ToolRegistry([CURRENT_TIME]), max_turns=HarnessSettings().max_turns
-    )
+    settings = HarnessSettings()
+    app.state.max_turns = settings.max_turns
     engine = create_engine(load_database_settings().url)
     app.state.session_factory = create_session_factory(engine)
     try:
-        async with open_model_factory(OpenAISettings()) as model_factory:
+        async with (
+            open_model_factory(OpenAISettings()) as model_factory,
+            open_rag_client(settings.rag_url) as rag,
+        ):
             app.state.model_factory = model_factory
+            app.state.rag = rag
             yield
     finally:
         await engine.dispose()

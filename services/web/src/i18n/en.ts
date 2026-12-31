@@ -127,10 +127,25 @@ export const en: Texts = {
     save: "Save",
     saving: "Saving…",
     saved: "Saved",
-    soon: "The agent doesn't search these spaces yet. Search is the next step.",
+    refresh: "Refresh",
+    syncing: (pages) =>
+      pages > 0 ? `Loading pages, ${pages} ready` : "Loading pages…",
+    synced: (pages, time) =>
+      `${pages} ${pages === 1 ? "page" : "pages"} · ${time}`,
+    failed: "Couldn't load the pages. I'll try again.",
+    privacy:
+      "Pages are refreshed every 15 minutes and stored on this server. If a cloud model answers, the passages found are sent to it with your question.",
+  },
+  syncErrors: {
+    reconnect_required: "Access has ended, reconnect Confluence",
+    confluence_unavailable: "Atlassian isn't responding, retrying soon",
+    embeddings_unavailable: "The embedding model is unavailable, retrying soon",
+    space_unavailable: "This space was deleted or is no longer visible to you",
   },
   chat: {
     untitled: "Chat",
+    sources: "Sources",
+    foundPages: "Pages found",
     placeholder: "Write a message",
     earlier: "Show earlier messages",
     loading: "Loading…",
@@ -203,6 +218,7 @@ export const en: Texts = {
   },
   tools: {
     get_current_time: "Checking the current time",
+    search_documents: "Searching your documents",
   },
   errors: {
     signedOut: "Your session has ended. Log in again.",

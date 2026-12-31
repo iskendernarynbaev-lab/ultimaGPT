@@ -34,7 +34,10 @@ function serve({
   connected = false,
   clientId = "my-app" as string | null,
   spacesFailure = null as Response | null,
+  syncError = null as string | null,
 } = {}) {
+  // StrictMode спрашивает состояние дважды.
+  let syncing = 2;
   let sites = connected ? [SITE] : null;
   let selected = ["1"];
   const state = () => Response.json({ client_id: clientId, sites });
@@ -67,6 +70,24 @@ function serve({
           selected: selected.includes(`${index + 1}`),
         })),
       ),
+    [`GET ${PATH}/sync`]: () => {
+      // Первый ответ – загрузка ещё идёт.
+      const pending = syncing-- > 0;
+      return Response.json(
+        selected.map((id) => ({
+          site_id: "s1",
+          id,
+          pages: pending ? 0 : 3,
+          pending,
+          synced_at: pending ? null : "2026-12-26T10:00:00Z",
+          error: pending ? null : syncError,
+        })),
+      );
+    },
+    [`POST ${PATH}/sync`]: () => {
+      syncing = 1;
+      return new Response(null, { status: 202 });
+    },
     [`PUT ${PATH}/spaces`]: async (request) => {
       const { spaces } = await request.json();
       selected = spaces.map(({ id }: { id: string }) => id);
@@ -223,4 +244,30 @@ test("account menu logs out", async () => {
   await vi.waitFor(() =>
     expect(requests.some(({ url }) => url.endsWith("/logout"))).toBe(true),
   );
+});
+
+test("loading progress updates by itself and can be repeated", async () => {
+  const requests = serve({ connected: true });
+  const user = open();
+
+  expect(await screen.findByText("Загружаю страницы…")).toBeTruthy();
+  expect(
+    await screen.findByText(/^3 страницы · /, {}, { timeout: 4000 }),
+  ).toBeTruthy();
+
+  await user.click(await button("Обновить"));
+
+  expect(await screen.findByText("Загружаю страницы…")).toBeTruthy();
+  expect(
+    requests.some(({ method, url }) => method === "POST" && /sync$/.test(url)),
+  ).toBe(true);
+});
+
+test("failed loading is explained", async () => {
+  serve({ connected: true, syncError: "embeddings_unavailable" });
+  open();
+
+  expect(
+    await screen.findByText(/Модель эмбеддингов/, {}, { timeout: 4000 }),
+  ).toBeTruthy();
 });

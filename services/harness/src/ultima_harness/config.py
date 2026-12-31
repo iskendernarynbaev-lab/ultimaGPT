@@ -56,6 +56,8 @@ class HarnessSettings(BaseSettings):
 
     # Предохранитель от бесконечного цикла и неожиданных расходов.
     max_turns: int = Field(default=20, ge=1)
+    # Поиск по документам пользователя.
+    rag_url: str = "http://127.0.0.1:8003"
 
 
 class OpenAISettings(BaseSettings):

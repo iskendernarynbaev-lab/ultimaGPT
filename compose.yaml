@@ -66,6 +66,7 @@ services:
       PORT: 8002
       AUTH_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public
       HARNESS_MASTER_KEY_FILE: /run/secrets/harness_master
+      HARNESS_RAG_URL: http://rag:8003
       HARNESS_MAX_TURNS: ${HARNESS_MAX_TURNS:-}
       OPENAI_BASE_URL: ${DOCKER_OPENAI_BASE_URL:-http://host.docker.internal:11434/v1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -75,7 +76,7 @@ services:
     ports:
       - "127.0.0.1:8002:8002"
 
-  rag:
+  rag: &rag
     build:
       context: .
       args:
@@ -88,11 +89,22 @@ services:
       RAG_MASTER_KEY_FILE: /run/secrets/rag_master
       ATLASSIAN_CLIENT_ID: ${ATLASSIAN_CLIENT_ID:-}
       ATLASSIAN_CLIENT_SECRET: ${ATLASSIAN_CLIENT_SECRET:-}
+      EMBEDDINGS_BASE_URL: ${DOCKER_EMBEDDINGS_BASE_URL:-http://host.docker.internal:11434/v1}
+      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-}
     secrets:
       - jwt_public
       - rag_master
     ports:
       - "127.0.0.1:8003:8003"
+
+  # Тот же образ, другой процесс: загружает страницы в индекс.
+  rag-worker:
+    <<: *rag
+    command: ["python", "-m", "ultima_rag.worker"]
+    # HTTP у воркера нет, поэтому проверка из образа ему не подходит.
+    healthcheck:
+      disable: true
+    ports: []
 
   web:
     build: services/web
@@ -123,7 +135,8 @@ services:
   # Запускается только через make db-up. Не нужна, если Postgres уже установлен.
   postgres:
     profiles: [db]
-    image: postgres:18-alpine
+    # Postgres с расширением pgvector: в нём rag хранит векторы.
+    image: pgvector/pgvector:pg18
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?run make setup}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make setup}

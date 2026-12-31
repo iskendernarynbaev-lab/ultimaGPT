@@ -286,7 +286,7 @@ def test_new_master_key_asks_to_reconnect(
     client: TestClient, atlassian: FakeAtlassian
 ) -> None:
     _connect(client)
-    cast("FastAPI", client.app).state.cipher = Cipher(os.urandom(32))
+    cast("FastAPI", client.app).state.resources.cipher = Cipher(os.urandom(32))
 
     assert client.get(f"{PATH}/spaces").json()["code"] == "reconnect_required"
 

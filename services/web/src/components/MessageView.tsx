@@ -1,5 +1,7 @@
+import { FileText } from "lucide-react";
 import { memo, useEffect, useState } from "react";
 import type { Message } from "../api/types";
+import { findSources } from "../chat/sources";
 import { useTexts } from "../i18n/language";
 import type { Texts } from "../i18n/ru";
 import { SentFiles } from "./FileList";
@@ -48,10 +50,32 @@ export const MessageView = memo(function MessageView({
       ))}
       {message.content.trim() && <Markdown text={message.content} />}
       {waiting && <Thinking />}
+      {!running && <Sources message={message} />}
       {note && <p className="message-note">{note}</p>}
     </article>
   );
 });
+
+function Sources({ message }: { message: Message }) {
+  const t = useTexts();
+  const sources = findSources(message);
+  if (!sources) return null;
+  const title = sources.cited ? t.chat.sources : t.chat.foundPages;
+  return (
+    <nav className="message-sources" aria-label={title}>
+      <span>{title}</span>
+      <ul>
+        {sources.pages.map(({ title, url }) => (
+          <li key={url}>
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              <FileText size={13} aria-hidden /> {title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 function describeOutcome(
   { status, stop_reason, failure }: Message,
