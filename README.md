@@ -216,12 +216,31 @@ loop does not change when a new one is added.
 **Frontend:** React 19, TypeScript, Vite, nginx<br>
 **Quality:** Ruff, pyright (strict), pytest with Testcontainers, Biome, Vitest
 
-## Getting started
+## Run it locally
 
-You need Docker (Docker Desktop or Colima), [uv](https://docs.astral.sh/uv/), Node.js 24+ and make.
+Everything runs in Docker on your computer, and only Ollama runs outside it. These steps are tested on macOS. On Linux
+use Docker Desktop: the containers reach the database and Ollama at `host.docker.internal`, which a plain Docker Engine
+does not provide.
 
-**1. Prepare a local model** (skip this if you will only use Claude). Install [Ollama](https://ollama.com),
-then create the model the catalog expects, Qwen3 14B with a 32K context window. The download is about 9 GB.
+**1. Install the tools.**
+
+| Tool | What for |
+|---|---|
+| [Docker Desktop](https://docs.docker.com/get-started/get-docker/) or Colima | Runs the services and the database |
+| [uv](https://docs.astral.sh/uv/) | Installs Python 3.13 and the dependencies, runs migrations |
+| [Node.js](https://nodejs.org) 24+ | Frontend dependencies |
+| git and make | On macOS: `xcode-select --install` |
+| [Ollama](https://ollama.com) | The local model. Not needed if you will only use Claude |
+
+**2. Get the code.** With Colima, keep it inside your home folder: by default Colima does not see other folders.
+
+```bash
+git clone https://github.com/iskendernarynbaev-lab/ultimaGPT.git
+cd ultimaGPT
+```
+
+**3. Prepare a local model** (skip this if you will only use Claude). This creates the model the catalog expects, Qwen3
+14B with a 32K context window. The download is about 9 GB, and the model needs more than 10 GB of free memory.
 
 ```bash
 ollama pull qwen3:14b
@@ -230,7 +249,7 @@ ollama create qwen3-14b-32k -f Modelfile
 rm Modelfile
 ```
 
-**2. Start the project.**
+**4. Start the project.** Docker must be running.
 
 ```bash
 make setup     # dependencies, .env and secret keys
@@ -239,7 +258,10 @@ make migrate   # create the tables
 make up        # build and start all services
 ```
 
-Open <http://localhost:3000> and create an account.
+Nothing has to be filled in by hand: `make setup` creates a working `.env`.
+
+**5. Open <http://localhost:3000>**, create an account and send a message. The first answer of a local model is slow,
+because Ollama loads it into memory.
 
 To use a PostgreSQL server you already have, put its settings in `.env` and skip `make db-up`. It needs the
 [pgvector](https://github.com/pgvector/pgvector#installation) extension.
@@ -247,6 +269,29 @@ To use a PostgreSQL server you already have, put its settings in `.env` and skip
 > [!IMPORTANT]
 > `make setup` creates two master keys in `.secrets/`: `harness_master.key` encrypts users' provider keys and
 > `rag_master.key` encrypts Confluence tokens. If you lose them, keys must be entered and Confluence connected again. Neither `.secrets/` nor `.env` is committed to git.
+
+### Stop, start again, update
+
+| What you want | Commands |
+|---|---|
+| Stop, keeping the data | `make down`, then `make db-down` |
+| Start again | `make db-up`, then `make up` |
+| Apply a change in `.env` | `make up` |
+| Update to the latest version | `git pull`, then `make setup`, `make migrate` and `make up` |
+
+### If something does not work
+
+Start with `docker compose ps`: every service except `rag-worker` should be `healthy`. Then look at `make logs`.
+
+| Problem | What to do |
+|---|---|
+| `bind source path does not exist` | Run `make setup`. With Colima, move the project into your home folder |
+| `port is already allocated` | Another program uses one of the ports 3000, 8000–8003, 8333 or 5433. Stop it. Only the database port can be changed, with `POSTGRES_PORT` in `.env` |
+| A service cannot connect to the database | Run `make db-up`, or check the `POSTGRES_*` values in `.env` |
+| `relation ... does not exist` in the logs | Run `make migrate` |
+| The local model does not answer | Check that Ollama is running and `ollama list` shows `qwen3-14b-32k` |
+
+## Optional setup
 
 ### Models
 
