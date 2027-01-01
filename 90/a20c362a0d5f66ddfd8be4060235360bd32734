@@ -1,0 +1,25 @@
+README.md
+  s_2f23e07c7599f1::t_41e66023f880da 219,221-223,225-243,252,261-264,273-294
+  s_2f23e07c7599f1::t_9dffa5d03d9493 295
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90a20c362a0d5f66ddfd8be4060235360bd32734",
+  "prompts": {},
+  "humans": {
+    "h_d55b1378e25042": {
+      "author": "iskendernarynbaev-lab <iskender.narynbaev@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_2f23e07c7599f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09deaee4-27c7-4309-99ce-047ab999ab53",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "iskendernarynbaev-lab <iskender.narynbaev@gmail.com>"
+    }
+  }
+}
